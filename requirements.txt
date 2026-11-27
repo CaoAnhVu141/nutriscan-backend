@@ -1,0 +1,25 @@
+# --- Web / core ---
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-multipart
+
+# --- Database ---
+sqlalchemy[asyncio]
+alembic
+psycopg[binary]
+
+# --- Auth ---
+pyjwt
+passlib[bcrypt]
+bcrypt
+authlib            # Google OAuth2
+httpx
+
+# --- AI / external APIs ---
+openai
+
+# --- Test ---
+pytest
+pytest-asyncio
