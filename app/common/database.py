@@ -7,8 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.common.config import settings
 
-# Neon là serverless: connection hay bị đóng khi idle,
-# nên bật pool_pre_ping và tái tạo connection sau 5 phút.
+
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,
@@ -24,23 +23,20 @@ SessionLocal = async_sessionmaker(
 
 
 class Base(DeclarativeBase):
-    """Base class cho mọi entity."""
+    """Base class"""
 
 
 class TimestampMixin:
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+    createdAt: Mapped[datetime] = mapped_column(
+        "created_at", DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-        nullable=False,
+    updatedAt: Mapped[datetime] = mapped_column(
+        "updated_at", DateTime(timezone=True),
+        server_default=func.now(), onupdate=func.now(), nullable=False,
     )
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Dependency: mỗi request 1 session, tự commit / rollback."""
+async def getDb() -> AsyncGenerator[AsyncSession, None]:
     async with SessionLocal() as session:
         try:
             yield session
