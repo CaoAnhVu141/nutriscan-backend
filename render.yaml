@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: nutriscan-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: dev-v1
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DEBUG
+        value: "false"
+
+      # Neon POOLED connection (host có "-pooler"), scheme postgresql+psycopg://
+      - key: DATABASE_URL
+        sync: false
+
+      # Neon DIRECT connection (host KHÔNG có "-pooler") — dùng cho alembic,
+      # vì DDL kiểu CREATE TYPE không chạy được qua pgbouncer transaction mode.
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "7"
+
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: USDA_API_KEY
+        sync: false
+
+      # Khi có frontend thật thì đổi "*" thành danh sách origin, phân tách bằng dấu phẩy
+      - key: CORS_ORIGINS
+        value: "*"

@@ -15,7 +15,7 @@ from app.modules.user.entity.UserFavoriteCuisine import UserFavoriteCuisine  # n
 from app.modules.user.entity.UserIngredientRestriction import UserIngredientRestriction  # noqa: F401
 from app.modules.user.entity.UserProfile import UserProfile  # noqa: F401
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+config.set_main_option("sqlalchemy.url", settings.migrationDatabaseUrl)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -25,7 +25,7 @@ targetMetadata = Base.metadata
 
 def runMigrationsOffline() -> None:
     context.configure(
-        url=settings.DATABASE_URL,
+        url=settings.migrationDatabaseUrl,
         target_metadata=targetMetadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
