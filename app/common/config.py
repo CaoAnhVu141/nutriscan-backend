@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str
 
+    MIGRATION_DATABASE_URL: str = ""
+
     # JWT
     JWT_SECRET: str = "change-me"
     JWT_ALGORITHM: str = "HS256"
@@ -30,6 +32,17 @@ class Settings(BaseSettings):
     # External APIs
     OPENAI_API_KEY: str = ""
     USDA_API_KEY: str = ""
+
+    # CORS — chuỗi phân tách bằng dấu phẩy, vd "https://nutriscan.vn,http://localhost:3000"
+    CORS_ORIGINS: str = "*"
+
+    @property
+    def migrationDatabaseUrl(self) -> str:
+        return self.MIGRATION_DATABASE_URL or self.DATABASE_URL
+
+    @property
+    def corsOrigins(self) -> list[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
 
 @lru_cache
