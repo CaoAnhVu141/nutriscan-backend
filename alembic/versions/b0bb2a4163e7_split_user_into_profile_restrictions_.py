@@ -17,6 +17,16 @@ down_revision: Union[str, Sequence[str], None] = '5f9e7360d25b'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
+# 3 type nay da duoc tao o migration truoc (khi tao bang users),
+# chi dung lai chu khong tao moi -> create_type=False
+genderEnum = postgresql.ENUM("MALE", "FEMALE", "OTHER", name="gender", create_type=False)
+spiceLevelEnum = postgresql.ENUM(
+    "NONE", "MILD", "MEDIUM", "HOT", name="spice_level", create_type=False
+)
+activityLevelEnum = postgresql.ENUM(
+    "SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", name="activity_level", create_type=False
+)
+
 
 def upgrade() -> None:
     """Upgrade schema."""
@@ -43,12 +53,12 @@ def upgrade() -> None:
     op.create_table('user_profiles',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('user_id', sa.Integer(), nullable=False),
-    sa.Column('gender', sa.Enum('MALE', 'FEMALE', 'OTHER', name='gender'), nullable=True),
+    sa.Column('gender', genderEnum, nullable=True),
     sa.Column('birth_date', sa.Date(), nullable=True),
     sa.Column('height_cm', sa.Float(), nullable=True),
     sa.Column('weight_kg', sa.Float(), nullable=True),
-    sa.Column('activity_level', sa.Enum('SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', name='activity_level'), nullable=True),
-    sa.Column('spice_level', sa.Enum('NONE', 'MILD', 'MEDIUM', 'HOT', name='spice_level'), nullable=True),
+    sa.Column('activity_level', activityLevelEnum, nullable=True),
+    sa.Column('spice_level', spiceLevelEnum, nullable=True),
     sa.Column('diet_style', sa.Enum('NORMAL', 'VEGETARIAN', 'VEGAN', 'KETO', name='diet_style'), nullable=True),
     sa.Column('weight_goal', sa.Enum('LOSE_WEIGHT', 'MAINTAIN', 'GAIN_MUSCLE', name='weight_goal'), nullable=True),
     sa.Column('daily_calorie_goal', sa.Integer(), nullable=True),
