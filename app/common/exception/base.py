@@ -1,35 +1,41 @@
+from app.common.enums.MessageCode import MessageCode
+
+
 class DomainError(Exception):
+    statusCode: int = 400
+    errorCode: str = "DOMAIN_ERROR"
 
-    status_code: int = 400
-    code: str = "DOMAIN_ERROR"
-
-    def __init__(self, message: str, *, code: str | None = None) -> None:
-        super().__init__(message)
-        self.message = message
-        if code:
-            self.code = code
+    def __init__(self, error: MessageCode | str, *, errorCode: str | None = None) -> None:
+        if isinstance(error, MessageCode):
+            self.message = error.message
+            self.errorCode = error.code
+        else:
+            self.message = error
+            if errorCode:
+                self.errorCode = errorCode
+        super().__init__(self.message)
 
 
 class BadRequestError(DomainError):
-    status_code = 400
-    code = "BAD_REQUEST"
+    statusCode = 400
+    errorCode = "BAD_REQUEST"
 
 
 class UnauthorizedError(DomainError):
-    status_code = 401
-    code = "UNAUTHORIZED"
+    statusCode = 401
+    errorCode = "UNAUTHORIZED"
 
 
 class ForbiddenError(DomainError):
-    status_code = 403
-    code = "FORBIDDEN"
+    statusCode = 403
+    errorCode = "FORBIDDEN"
 
 
 class NotFoundError(DomainError):
-    status_code = 404
-    code = "NOT_FOUND"
+    statusCode = 404
+    errorCode = "NOT_FOUND"
 
 
 class ConflictError(DomainError):
-    status_code = 409
-    code = "CONFLICT"
+    statusCode = 409
+    errorCode = "CONFLICT"

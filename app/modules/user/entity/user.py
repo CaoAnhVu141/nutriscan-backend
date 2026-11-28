@@ -5,7 +5,10 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.common.database import Base, TimestampMixin
-from app.modules.user.enums.enums import ActivityLevel, AuthProvider, Gender, SpiceLevel
+from app.modules.user.enums.ActivityLevel import ActivityLevel
+from app.modules.user.enums.AuthProvider import AuthProvider
+from app.modules.user.enums.Gender import Gender
+from app.modules.user.enums.SpiceLevel import SpiceLevel
 
 class User(Base, TimestampMixin):
     __tablename__ = "users"
