@@ -5,6 +5,7 @@ import bcrypt
 import jwt
 
 from app.common.config import settings
+from app.common.enums.TokenError import TokenError
 from app.common.exception.base import UnauthorizedError
 
 TokenType = Literal["access", "refresh"]
@@ -34,10 +35,10 @@ def decodeToken(token: str, expectedType: TokenType = "access") -> dict[str, Any
             token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
         )
     except jwt.ExpiredSignatureError:
-        raise UnauthorizedError("Token đã hết hạn", errorCode="TOKEN_EXPIRED") from None
+        raise UnauthorizedError(TokenError.TOKEN_EXPIRED) from None
     except jwt.InvalidTokenError:
-        raise UnauthorizedError("Token không hợp lệ", errorCode="TOKEN_INVALID") from None
+        raise UnauthorizedError(TokenError.TOKEN_INVALID) from None
 
     if payload.get("type") != expectedType:
-        raise UnauthorizedError("Sai loại token", errorCode="TOKEN_WRONG_TYPE")
+        raise UnauthorizedError(TokenError.TOKEN_WRONG_TYPE)
     return payload
