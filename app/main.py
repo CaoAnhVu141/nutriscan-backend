@@ -3,18 +3,19 @@ from sqlalchemy import text
 
 from app.common.config import settings
 from app.common.dependency import DbSession
+from app.common.dto.ApiResponse import ApiResponse
 from app.common.exception.exception import registerExceptionHandlers
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
 registerExceptionHandlers(app)
 
 
-@app.get("/health", tags=["system"])
-async def health() -> dict:
-    return {"status": "ok"}
+@app.get("/health", tags=["system"], response_model=ApiResponse[dict])
+async def health() -> ApiResponse[dict]:
+    return ApiResponse.ok({"status": "ok"})
 
 
-@app.get("/health/db", tags=["system"])
-async def healthDb(db: DbSession) -> dict:
+@app.get("/health/db", tags=["system"], response_model=ApiResponse[dict])
+async def healthDb(db: DbSession) -> ApiResponse[dict]:
     version = (await db.execute(text("select version()"))).scalar_one()
-    return {"status": "ok", "database": version}
+    return ApiResponse.ok({"status": "ok", "database": version}, "Kết nối database thành công")
