@@ -9,5 +9,6 @@ __pycache__/
 .mypy_cache/
 *.sqlite3
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 uploads/
