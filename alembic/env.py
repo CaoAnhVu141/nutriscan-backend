@@ -9,10 +9,11 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.common.config import settings
 from app.common.database import Base
 
-# Import entity để Alembic "thấy" bảng khi autogenerate.
-# Thêm module mới vào đây mỗi khi tạo entity mới.
-from app.modules.user.entity.user import User  # noqa: F401
-
+# Import 
+from app.modules.user.entity.User import User  # noqa: F401
+from app.modules.user.entity.UserFavoriteCuisine import UserFavoriteCuisine  # noqa: F401
+from app.modules.user.entity.UserIngredientRestriction import UserIngredientRestriction  # noqa: F401
+from app.modules.user.entity.UserProfile import UserProfile  # noqa: F401
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
