@@ -1,4 +1,4 @@
-from app.common.enums.MessageCode import MessageCode
+from app.modules.auth.enums.MessageCode import MessageCode
 
 
 class UserError(MessageCode):

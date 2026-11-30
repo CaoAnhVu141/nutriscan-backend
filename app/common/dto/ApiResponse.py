@@ -2,7 +2,7 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel
 
-from app.common.enums.MessageCode import MessageCode
+from app.modules.auth.enums.MessageCode import MessageCode
 
 T = TypeVar("T")
 

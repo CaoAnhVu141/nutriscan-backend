@@ -5,7 +5,7 @@ import bcrypt
 import jwt
 
 from app.common.config import settings
-from app.common.enums.TokenError import TokenError
+from app.modules.auth.enums.TokenError import TokenError
 from app.common.exception.base import UnauthorizedError
 
 TokenType = Literal["access", "refresh"]
