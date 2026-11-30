@@ -6,9 +6,21 @@ from app.common.dependency import DbSession
 from app.common.dto.ApiResponse import ApiResponse
 from app.common.exception.exception import registerExceptionHandlers
 from app.modules.auth.controller.AuthController import router as authRouter
-
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
+registerExceptionHandlers(app)
+
+app = FastAPI(title=settings.APP_NAME, version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.corsOrigins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 registerExceptionHandlers(app)
 
 app.include_router(authRouter, prefix=settings.API_V1_PREFIX)
