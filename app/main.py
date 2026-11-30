@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 from sqlalchemy import text
-
+import app.common.EntityRegistry
 from app.common.config import settings
 from app.common.dependency import DbSession
 from app.common.dto.ApiResponse import ApiResponse
 from app.common.exception.exception import registerExceptionHandlers
 from app.modules.auth.controller.AuthController import router as authRouter
+
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
 registerExceptionHandlers(app)
