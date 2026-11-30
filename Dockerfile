@@ -6,8 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.lock.txt ./
-RUN pip install --upgrade pip && pip install -r requirements.lock.txt
+COPY requirements.txt ./
+RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY alembic.ini ./
 COPY alembic ./alembic
