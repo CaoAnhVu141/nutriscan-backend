@@ -1,23 +1,16 @@
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.common.config import settings
 from app.common.dependency import DbSession
 from app.common.dto.ApiResponse import ApiResponse
 from app.common.exception.exception import registerExceptionHandlers
+from app.modules.auth.controller.AuthController import router as authRouter
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.corsOrigins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 registerExceptionHandlers(app)
+
+app.include_router(authRouter, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/health", tags=["system"], response_model=ApiResponse[dict])

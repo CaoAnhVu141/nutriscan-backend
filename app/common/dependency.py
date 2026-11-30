@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.database import getDb
-from app.common.enums.TokenError import TokenError
+from app.modules.auth.enums.TokenError import TokenError
 from app.common.exception.base import UnauthorizedError
 from app.common.security import decodeToken
 
