@@ -6,7 +6,7 @@ from app.modules.auth.dto.RefreshTokenRequest import RefreshTokenRequest
 from app.modules.auth.dto.RegisterRequest import RegisterRequest
 from app.modules.auth.dto.TokenResponse import TokenResponse
 from app.modules.auth.enums.AuthSuccess import AuthSuccess
-from app.modules.auth.service import AuthServiceDep
+from app.modules.auth.service.AuthService import AuthServiceDep
 from app.modules.user.dto.UserResponse import UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])

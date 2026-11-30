@@ -12,7 +12,7 @@ from app.modules.auth.enums.AuthError import AuthError
 from app.modules.user.entity.User import User
 from app.modules.user.entity.UserProfile import UserProfile
 from app.modules.user.enums.AuthProvider import AuthProvider
-from app.modules.user.repository import UserRepositoryDep
+from app.modules.user.repository.UserRepository import UserRepositoryDep
 
 
 class AuthService:
