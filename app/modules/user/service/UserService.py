@@ -50,7 +50,7 @@ class UserService:
     async def replaceRestrictions(
         self, userId: int, payload: UpdateRestrictionsRequest
     ) -> User:
-        user = await self.getById(userId)
+        user = await self.getUserById(userId)
 
         user.restrictions.clear()
         for item in payload.items:
@@ -66,7 +66,7 @@ class UserService:
     async def replaceFavoriteCuisines(
         self, userId: int, payload: UpdateFavoriteCuisinesRequest
     ) -> User:
-        user = await self.getById(userId)
+        user = await self.getUserById(userId)
 
         user.favoriteCuisines.clear()
         for name in payload.cuisineNames:
