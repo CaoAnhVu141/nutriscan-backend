@@ -28,5 +28,11 @@ class UserRepository:
         await self.db.flush()
         await self.db.refresh(user)
         return user
-    
+
+    async def deleteRestrictions(self, user: User) -> None:
+        user.restrictions.clear()
+
+    async def deleteFavoriteCuisines(self, user: User) -> None:
+        user.favoriteCuisines.clear()
+
 UserRepositoryDep = Annotated[UserRepository, Depends(UserRepository)]
