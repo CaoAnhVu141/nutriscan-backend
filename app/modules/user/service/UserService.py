@@ -36,7 +36,7 @@ class UserService:
         return await self.userRepository.save(user)
 
 
-    async def updateProfile(self, userId: int, payload: UpdateUserProfileRequest) -> User:
+    async def updateUserProfile(self, userId: int, payload: UpdateUserProfileRequest) -> User:
         user = await self.getUserById(userId)
         if user.profile is None:
             user.profile = UserProfile()
