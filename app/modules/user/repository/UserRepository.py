@@ -35,4 +35,7 @@ class UserRepository:
     async def deleteFavoriteCuisines(self, user: User) -> None:
         user.favoriteCuisines.clear()
 
+    async def flush(self) -> None:
+        await self.db.flush()
+
 UserRepositoryDep = Annotated[UserRepository, Depends(UserRepository)]
