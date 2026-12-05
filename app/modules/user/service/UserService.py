@@ -53,6 +53,7 @@ class UserService:
         user = await self.getUserById(userId)
 
         user.restrictions.clear()
+        await self.userRepository.flush()
         for item in payload.items:
             user.restrictions.append(
                 UserIngredientRestriction(
@@ -69,6 +70,7 @@ class UserService:
         user = await self.getUserById(userId)
 
         user.favoriteCuisines.clear()
+        await self.userRepository.flush()
         for name in payload.cuisineNames:
             user.favoriteCuisines.append(UserFavoriteCuisine(cuisineName=name.strip()))
 
