@@ -22,6 +22,7 @@ MIN_CALORIE = 1200
 
 class CalorieCalculatorService:
 
+    # fuc tính toán tuổi
     @staticmethod
     def calculateAgeService(birthDate: date, today: date | None = None) -> int:
         today = today or date.today()
