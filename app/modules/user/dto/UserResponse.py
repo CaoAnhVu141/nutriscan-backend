@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 from app.modules.user.enums.ActivityLevel import ActivityLevel
 from app.modules.user.enums.DietStyle import DietStyle
@@ -8,7 +8,7 @@ from app.modules.user.enums.Gender import Gender
 from app.modules.user.enums.RestrictionType import RestrictionType
 from app.modules.user.enums.SpiceLevel import SpiceLevel
 from app.modules.user.enums.WeightGoal import WeightGoal
-
+from app.modules.user.service.CalorieCalculatorService import CalorieCalculatorService
 
 class IngredientRestrictionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -39,6 +39,27 @@ class UserProfileResponse(BaseModel):
     dailyCalorieGoal: int | None = None
     budgetPerMeal: float | None = None
 
+    @computed_field
+    @property
+    def age(self) -> int | None:
+        return (
+            CalorieCalculatorService.calculateAgeService(self.birthDate)
+            if self.birthDate
+            else None
+        )
+
+    @computed_field
+    @property
+    def suggestedDailyCalorie(self) -> int | None:
+        return CalorieCalculatorService.suggestDailyCalorie(
+            gender=self.gender,
+            birthDate=self.birthDate,
+            heightCm=self.heightCm,
+            weightKg=self.weightKg,
+            activityLevel=self.activityLevel,
+            weightGoal=self.weightGoal,
+        )
+
 
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -52,3 +73,4 @@ class UserResponse(BaseModel):
     profile: UserProfileResponse | None = None
     restrictions: list[IngredientRestrictionResponse] = []
     favoriteCuisines: list[FavoriteCuisineResponse] = []
+
