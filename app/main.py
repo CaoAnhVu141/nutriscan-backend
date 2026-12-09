@@ -1,16 +1,24 @@
 
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+
 import app.common.EntityRegistry
+
 
 from app.common.config import settings
 from app.common.dependency import DbSession
 from app.common.dto.ApiResponse import ApiResponse
 from app.common.exception.exception import registerExceptionHandlers
 
+
 from app.modules.auth.controller.AuthController import router as authRouter
+from fastapi.middleware.cors import CORSMiddleware
+from app.modules.user.controller.UserController import router as userRouter
+
 
 from app.modules.pantry.controller.IngredientController import (
     router as ingredientRouter,
@@ -64,6 +72,32 @@ app.include_router(
 )
 
 
+
+# Auth Router
+app.include_router(
+    authRouter,
+    prefix=settings.API_V1_PREFIX,
+)
+
+# Pantry - Ingredient Router
+app.include_router(
+    ingredientRouter,
+    prefix=settings.API_V1_PREFIX,
+)
+
+# Pantry - Kitchen Tool Router
+app.include_router(
+    kitchenToolRouter,
+    prefix=settings.API_V1_PREFIX,
+)
+
+# Pantry - Shopping Item Router
+app.include_router(
+    shoppingItemRouter,
+    prefix=settings.API_V1_PREFIX,
+)
+
+
 @app.get(
     "/health",
     tags=["system"],
@@ -71,7 +105,6 @@ app.include_router(
 )
 async def health() -> ApiResponse[dict]:
     return ApiResponse.ok({"status": "ok"})
-
 
 @app.get(
     "/health/db",
