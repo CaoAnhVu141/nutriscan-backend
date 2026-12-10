@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.common.config import settings
 from app.common.database import Base
+import app.common.EntityRegistry  # noqa: F401
 
 # Import 
 from app.modules.user.entity.User import User  # noqa: F401
@@ -57,4 +58,14 @@ async def runMigrationsOnline() -> None:
 if context.is_offline_mode():
     runMigrationsOffline()
 else:
-    asyncio.run(runMigrationsOnline())
+    if __import__("sys").platform == "win32":
+        import selectors
+
+        asyncio.run(
+            runMigrationsOnline(),
+            loop_factory=lambda: asyncio.SelectorEventLoop(
+                selectors.SelectSelector()
+            ),
+        )
+    else:
+        asyncio.run(runMigrationsOnline())
