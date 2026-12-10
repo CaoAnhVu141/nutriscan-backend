@@ -1,26 +1,18 @@
-
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 
-from app.modules.pantry.dto.KitchenToolCreateRequest import (
-    KitchenToolCreateRequest,
-)
-from app.modules.pantry.dto.KitchenToolUpdateRequest import (
-    KitchenToolUpdateRequest,
-)
+from app.common.exception.base import BadRequestError, NotFoundError
+from app.modules.pantry.dto.KitchenToolCreateRequest import KitchenToolCreateRequest
+from app.modules.pantry.dto.KitchenToolUpdateRequest import KitchenToolUpdateRequest
 from app.modules.pantry.entity.KitchenTool import KitchenTool
-from app.modules.pantry.repository.KitchenToolRepository import (
-    KitchenToolRepositoryDep,
-)
+from app.modules.pantry.enums.PantryError import PantryError
+from app.modules.pantry.repository.KitchenToolRepository import KitchenToolRepositoryDep
 
 
 class KitchenToolService:
 
-    def __init__(
-        self,
-        kitchenToolRepository: KitchenToolRepositoryDep,
-    ) -> None:
+    def __init__(self, kitchenToolRepository: KitchenToolRepositoryDep) -> None:
         self.kitchenToolRepository = kitchenToolRepository
 
     async def createKitchenTool(
@@ -28,13 +20,11 @@ class KitchenToolService:
         userId: int,
         request: KitchenToolCreateRequest,
     ) -> KitchenTool:
-
         kitchenTool = KitchenTool(
             userId=userId,
             name=request.name,
             toolType=request.toolType.value,
         )
-
         return await self.kitchenToolRepository.save(kitchenTool)
 
     async def getAllKitchenTools(
@@ -43,23 +33,8 @@ class KitchenToolService:
         offset: int = 0,
         limit: int = 20,
     ) -> list[KitchenTool]:
-
-        if offset < 0:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Offset không được nhỏ hơn 0",
-            )
-
-        if limit < 1 or limit > 100:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Limit phải nằm trong khoảng từ 1 đến 100",
-            )
-
         return await self.kitchenToolRepository.findAllByUserId(
-            userId=userId,
-            offset=offset,
-            limit=limit,
+            userId=userId, offset=offset, limit=limit
         )
 
     async def getKitchenToolById(
@@ -67,19 +42,12 @@ class KitchenToolService:
         kitchenToolId: int,
         userId: int,
     ) -> KitchenTool:
-
-        kitchenTool = (
-            await self.kitchenToolRepository.findByIdAndUserId(
-                kitchenToolId=kitchenToolId,
-                userId=userId,
-            )
+        kitchenTool = await self.kitchenToolRepository.findByIdAndUserId(
+            kitchenToolId=kitchenToolId, userId=userId
         )
 
         if kitchenTool is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Không tìm thấy dụng cụ nhà bếp",
-            )
+            raise NotFoundError(PantryError.KITCHEN_TOOL_NOT_FOUND)
 
         return kitchenTool
 
@@ -89,44 +57,27 @@ class KitchenToolService:
         userId: int,
         request: KitchenToolUpdateRequest,
     ) -> KitchenTool:
-
         kitchenTool = await self.getKitchenToolById(
-            kitchenToolId=kitchenToolId,
-            userId=userId,
+            kitchenToolId=kitchenToolId, userId=userId
         )
 
         updateData = request.model_dump(exclude_unset=True)
 
         if not updateData:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Không có dữ liệu để cập nhật",
-            )
+            raise BadRequestError(PantryError.NO_UPDATE_DATA)
 
         for field, value in updateData.items():
-
-            if field == "toolType":
+            if field == "toolType" and value is not None:
                 value = value.value
-
             setattr(kitchenTool, field, value)
 
         return await self.kitchenToolRepository.update(kitchenTool)
 
-    async def deleteKitchenTool(
-        self,
-        kitchenToolId: int,
-        userId: int,
-    ) -> None:
-
+    async def deleteKitchenTool(self, kitchenToolId: int, userId: int) -> None:
         kitchenTool = await self.getKitchenToolById(
-            kitchenToolId=kitchenToolId,
-            userId=userId,
+            kitchenToolId=kitchenToolId, userId=userId
         )
-
         await self.kitchenToolRepository.delete(kitchenTool)
 
 
-KitchenToolServiceDep = Annotated[
-    KitchenToolService,
-    Depends(KitchenToolService),
-]
+KitchenToolServiceDep = Annotated[KitchenToolService, Depends(KitchenToolService)]
