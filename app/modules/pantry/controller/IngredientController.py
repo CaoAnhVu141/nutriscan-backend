@@ -9,7 +9,8 @@ from app.modules.pantry.dto.IngredientResponse import IngredientResponse
 from app.modules.pantry.dto.IngredientUpdateRequest import IngredientUpdateRequest
 from app.modules.pantry.enums.PantrySuccess import PantrySuccess
 from app.modules.pantry.service.IngredientService import IngredientServiceDep
-
+from app.modules.pantry.enums.IngredientCategory import IngredientCategory
+from app.modules.pantry.enums.IngredientFreshness import IngredientFreshness
 router = APIRouter(prefix="/pantry/ingredients", tags=["Pantry - Ingredients"])
 
 
@@ -41,9 +42,19 @@ async def getAllIngredients(
     service: IngredientServiceDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    category: Annotated[IngredientCategory | None, Query()] = None,
+    freshness: Annotated[IngredientFreshness | None, Query()] = None,
+    expiringInDays: Annotated[int, Query(ge=1, le=365)] = 3,
+    keyword: Annotated[str | None, Query(max_length=255)] = None,
 ):
     ingredients = await service.getAllIngredients(
-        userId=currentUser.id, offset=offset, limit=limit
+        userId=currentUser.id,
+        offset=offset,
+        limit=limit,
+        category=category,
+        freshness=freshness,
+        expiringInDays=expiringInDays,
+        keyword=keyword,
     )
     return ApiResponse.ok(
         [IngredientResponse.model_validate(item) for item in ingredients]

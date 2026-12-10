@@ -8,7 +8,8 @@ from app.modules.pantry.dto.IngredientUpdateRequest import IngredientUpdateReque
 from app.modules.pantry.entity.Ingredient import Ingredient
 from app.modules.pantry.enums.PantryError import PantryError
 from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
-
+from app.modules.pantry.enums.IngredientCategory import IngredientCategory
+from app.modules.pantry.enums.IngredientFreshness import IngredientFreshness
 
 class IngredientService:
 
@@ -29,12 +30,25 @@ class IngredientService:
         return await self.ingredientRepository.save(ingredient)
 
     async def getAllIngredients(
-        self, userId: int, offset: int = 0, limit: int = 20
+        self,
+        userId: int,
+        offset: int = 0,
+        limit: int = 20,
+        category: IngredientCategory | None = None,
+        freshness: IngredientFreshness | None = None,
+        expiringInDays: int = 3,
+        keyword: str | None = None,
     ) -> list[Ingredient]:
         # offset/limit đã được Query(ge=..., le=...) ở controller chặn,
         # không kiểm tra lại ở đây nữa
-        return await self.ingredientRepository.findAllByUserId(
-            userId=userId, offset=offset, limit=limit
+            return await self.ingredientRepository.findAllByUserId(
+            userId=userId,
+            offset=offset,
+            limit=limit,
+            category=category.value if category is not None else None,
+            freshness=freshness,
+            expiringInDays=expiringInDays,
+            keyword=keyword,
         )
 
     async def getIngredientById(self, ingredientId: int, userId: int) -> Ingredient:

@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.common.dependency import DbSession
 from app.modules.pantry.entity.KitchenTool import KitchenTool
+from sqlalchemy import func, select
 
 
 class KitchenToolRepository:
@@ -49,6 +50,14 @@ class KitchenToolRepository:
         result = await self.db.execute(stmt)
 
         return list(result.scalars().all())
+
+    async def countByUserId(self, userId: int) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(KitchenTool)
+            .where(KitchenTool.userId == userId)
+        )
+        return int((await self.db.execute(stmt)).scalar() or 0)
 
     async def save(
         self,

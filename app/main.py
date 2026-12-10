@@ -12,7 +12,7 @@ from app.modules.user.controller.UserController import router as userRouter
 from app.modules.pantry.controller.IngredientController import router as ingredientRouter
 from app.modules.pantry.controller.KitchenToolController import router as kitchenToolRouter
 from app.modules.pantry.controller.ShoppingItemController import router as shoppingItemRouter
-
+from app.modules.pantry.controller.PantryController import router as pantryRouter
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
 
 app.add_middleware(

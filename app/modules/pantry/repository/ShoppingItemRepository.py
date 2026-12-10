@@ -50,6 +50,23 @@ class ShoppingItemRepository:
 
         return list(result.scalars().all())
 
+
+    async def countByUserId(
+        self,
+        userId: int,
+        itemStatus: str | None = None,
+    ) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(ShoppingItem)
+            .where(ShoppingItem.userId == userId)
+        )
+
+        if itemStatus is not None:
+            stmt = stmt.where(ShoppingItem.status == itemStatus)
+
+        return int((await self.db.execute(stmt)).scalar() or 0)
+
     async def save(
         self,
         shoppingItem: ShoppingItem,
