@@ -25,6 +25,21 @@ PENALTY_OVER_BUDGET = 25
 # Vượt quá 1.5 lần ngân sách thì loại thẳng, gợi ý cũng vô nghĩa
 BUDGET_HARD_LIMIT_RATIO = Decimal("1.5")
 
+# Dụng cụ cơ bản bếp nào cũng có, user không bao giờ nhập vào tủ dụng cụ.
+# Không có danh sách này thì mọi món đều bị loại vì thiếu "bếp".
+BASIC_TOOLS = (
+    "bep",
+    "dao",
+    "thot",
+    "bat",
+    "dia",
+    "to",
+    "muong",
+    "dua",
+    "ro",
+    "chen",
+)
+
 
 class RuleEngine:
     """
@@ -42,6 +57,9 @@ class RuleEngine:
         """
         text = unicodedata.normalize("NFD", value.strip().lower())
         text = "".join(char for char in text if unicodedata.category(char) != "Mn")
+        # đ/Đ không phải nguyên âm có dấu phụ nên NFD không tách được,
+        # phải thay tay, nếu không 'đậu phộng' sẽ không khớp 'dau phong'
+        text = text.replace("đ", "d")
         return " ".join(text.split())
 
     @classmethod
@@ -66,6 +84,12 @@ class RuleEngine:
             for name in names
             if any(cls.isMatched(name, item) for item in pool)
         ]
+
+    @classmethod
+    def isBasicTool(cls, tool: str) -> bool:
+        """Dụng cụ cơ bản thì mặc định coi như có, không bắt user phải khai."""
+        normalized = cls.normalizeName(tool)
+        return any(basic in normalized for basic in BASIC_TOOLS)
 
     @classmethod
     def evaluateRecipe(
@@ -93,7 +117,8 @@ class RuleEngine:
         missingTools = [
             tool
             for tool in recipe.requiredTools
-            if not any(
+            if not cls.isBasicTool(tool)
+            and not any(
                 cls.isMatched(tool, owned)
                 for owned in generationInput.availableTools
             )
