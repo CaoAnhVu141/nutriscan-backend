@@ -131,3 +131,72 @@ class RuleEngine:
                 isRejected=True,
                 rejectReason=RecipeRejectReason.MISSING_TOOL,
             )
+
+        # Luật 3 — ngân sách
+        budgetLimit: Decimal | None = None
+        if generationInput.budgetPerMeal is not None:
+            budgetLimit = Decimal(str(generationInput.budgetPerMeal)) * recipe.servings
+
+        isOverBudget = False
+        if budgetLimit is not None and recipe.estimatedCost is not None:
+            if recipe.estimatedCost > budgetLimit * BUDGET_HARD_LIMIT_RATIO:
+                return RecipeMatchResult(
+                    recipe=recipe,
+                    matchScore=0,
+                    isRejected=True,
+                    rejectReason=RecipeRejectReason.OVER_BUDGET,
+                )
+            isOverBudget = recipe.estimatedCost > budgetLimit
+
+        # Luật 4 — nguyên liệu: đếm đã có / còn thiếu
+        available = cls.findMatches(
+            ingredientNames, generationInput.availableIngredients
+        )
+        availableSet = set(available)
+        missing = [name for name in ingredientNames if name not in availableSet]
+
+        # Luật 5 — nguyên liệu không thích: chỉ trừ điểm
+        disliked = cls.findMatches(
+            ingredientNames, generationInput.dislikedIngredients
+        )
+
+        score = BASE_SCORE
+        score -= len(missing) * PENALTY_MISSING_INGREDIENT
+        score -= len(disliked) * PENALTY_DISLIKED
+        if isOverBudget:
+            score -= PENALTY_OVER_BUDGET
+
+        return RecipeMatchResult(
+            recipe=recipe,
+            matchScore=max(0, min(100, score)),
+            availableIngredients=available,
+            missingIngredients=missing,
+            dislikedUsed=disliked,
+            isRejected=False,
+        )
+
+    @classmethod
+    def evaluateAll(
+        cls,
+        recipes: list[GeneratedRecipe],
+        generationInput: RecipeGenerationInput,
+    ) -> list[RecipeMatchResult]:
+        """Chấm toàn bộ, giữ cả món bị loại — hữu ích khi debug prompt."""
+        return [cls.evaluateRecipe(recipe, generationInput) for recipe in recipes]
+
+    @classmethod
+    def filterRecipes(
+        cls,
+        recipes: list[GeneratedRecipe],
+        generationInput: RecipeGenerationInput,
+    ) -> list[RecipeMatchResult]:
+        """Chỉ giữ món hợp lệ, món khớp nhất xếp lên đầu."""
+        accepted = [
+            result
+            for result in cls.evaluateAll(recipes, generationInput)
+            if not result.isRejected
+        ]
+        return sorted(accepted, key=lambda result: result.matchScore, reverse=True)
+
+
+RuleEngineDep = Annotated[RuleEngine, Depends(RuleEngine)]
