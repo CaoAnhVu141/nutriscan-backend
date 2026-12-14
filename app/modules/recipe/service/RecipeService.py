@@ -1,0 +1,179 @@
+from typing import Annotated
+
+from fastapi import Depends
+
+from app.common.exception.base import BadRequestError, NotFoundError
+from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
+from app.modules.pantry.repository.KitchenToolRepository import KitchenToolRepositoryDep
+from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
+from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
+from app.modules.recipe.entity.Recipe import Recipe
+from app.modules.recipe.entity.RecipeIngredient import RecipeIngredient
+from app.modules.recipe.entity.RecipeStep import RecipeStep
+from app.modules.recipe.enums.RecipeError import RecipeError
+from app.modules.recipe.enums.RecipeSource import RecipeSource
+from app.modules.recipe.integration.MockRecipeClient import MockRecipeClientDep
+from app.modules.recipe.integration.RecipeGenerationInput import (
+    RecipeGenerationInput,
+)
+from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
+from app.modules.recipe.service.RuleEngine import RuleEngine
+from app.modules.user.entity.User import User
+from app.modules.user.enums.RestrictionType import RestrictionType
+
+# Lấy rộng tay để prompt thấy được gần như toàn bộ tủ
+PANTRY_FETCH_LIMIT = 200
+
+
+class RecipeService:
+
+    def __init__(
+        self,
+        recipeRepository: RecipeRepositoryDep,
+        ingredientRepository: IngredientRepositoryDep,
+        kitchenToolRepository: KitchenToolRepositoryDep,
+        recipeClient: MockRecipeClientDep,
+    ) -> None:
+        self.recipeRepository = recipeRepository
+        self.ingredientRepository = ingredientRepository
+        self.kitchenToolRepository = kitchenToolRepository
+        self.recipeClient = recipeClient
+
+    async def buildGenerationInput(
+        self,
+        user: User,
+        request: RecipeGenerateRequest,
+    ) -> RecipeGenerationInput:
+        """Gom tủ nguyên liệu, tủ dụng cụ và hồ sơ cá nhân thành input cho LLM."""
+
+        ingredients = await self.ingredientRepository.findAllByUserId(
+            userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
+        )
+        tools = await self.kitchenToolRepository.findAllByUserId(
+            userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
+        )
+
+        availableIngredients = [item.name for item in ingredients]
+        availableIngredients.extend(
+            name.strip() for name in request.extraIngredients if name.strip()
+        )
+
+        if not availableIngredients:
+            raise BadRequestError(RecipeError.EMPTY_PANTRY)
+
+        profile = user.profile
+
+        return RecipeGenerationInput(
+            availableIngredients=availableIngredients,
+            availableTools=[tool.name for tool in tools],
+            allergicIngredients=[
+                item.ingredientName
+                for item in user.restrictions
+                if item.restrictionType == RestrictionType.ALLERGIC
+            ],
+            dislikedIngredients=[
+                item.ingredientName
+                for item in user.restrictions
+                if item.restrictionType == RestrictionType.DISLIKED
+            ],
+            favoriteCuisines=[item.cuisineName for item in user.favoriteCuisines],
+            spiceLevel=profile.spiceLevel if profile else None,
+            dietStyle=profile.dietStyle if profile else None,
+            budgetPerMeal=profile.budgetPerMeal if profile else None,
+            servings=request.servings,
+            recipeCount=request.recipeCount,
+        )
+
+    @staticmethod
+    def toEntity(result: RecipeMatchResult, userId: int) -> Recipe:
+        """Chuyển công thức đã qua Rule Engine thành entity để lưu DB."""
+
+        generated = result.recipe
+        availableSet = set(result.availableIngredients)
+
+        recipe = Recipe(
+            userId=userId,
+            title=generated.title,
+            description=generated.description,
+            cuisine=generated.cuisine,
+            difficulty=generated.difficulty.value,
+            servings=generated.servings,
+            prepMinutes=generated.prepMinutes,
+            cookMinutes=generated.cookMinutes,
+            estimatedCost=generated.estimatedCost,
+            source=RecipeSource.AI_GENERATED.value,
+            isFavorite=False,
+        )
+
+        recipe.ingredients = [
+            RecipeIngredient(
+                name=item.name,
+                quantity=item.quantity,
+                unit=item.unit,
+                note=item.note,
+                isAvailable=item.name in availableSet,
+            )
+            for item in generated.ingredients
+        ]
+
+        recipe.steps = [
+            RecipeStep(
+                stepNumber=step.stepNumber,
+                instruction=step.instruction,
+                durationMinutes=step.durationMinutes,
+            )
+            for step in generated.steps
+        ]
+
+        return recipe
+
+    async def generateRecipes(
+        self,
+        user: User,
+        request: RecipeGenerateRequest,
+    ) -> list[tuple[Recipe, RecipeMatchResult]]:
+
+        generationInput = await self.buildGenerationInput(user, request)
+
+        generated = await self.recipeClient.generateRecipes(generationInput)
+
+        accepted = RuleEngine.filterRecipes(generated, generationInput)
+
+        if not accepted:
+            raise BadRequestError(RecipeError.NO_RECIPE_MATCHED)
+
+        entities = [self.toEntity(result, user.id) for result in accepted]
+        await self.recipeRepository.saveAll(entities)
+
+        return list(zip(entities, accepted))
+
+    async def getAllRecipes(
+        self,
+        userId: int,
+        offset: int = 0,
+        limit: int = 20,
+        favoriteOnly: bool = False,
+    ) -> list[Recipe]:
+        return await self.recipeRepository.findAllByUserId(
+            userId=userId, offset=offset, limit=limit, favoriteOnly=favoriteOnly
+        )
+
+    async def getRecipeById(self, recipeId: int, userId: int) -> Recipe:
+        recipe = await self.recipeRepository.findByIdAndUserId(
+            recipeId=recipeId, userId=userId
+        )
+        if recipe is None:
+            raise NotFoundError(RecipeError.RECIPE_NOT_FOUND)
+        return recipe
+
+    async def toggleFavorite(self, recipeId: int, userId: int) -> Recipe:
+        recipe = await self.getRecipeById(recipeId=recipeId, userId=userId)
+        recipe.isFavorite = not recipe.isFavorite
+        return await self.recipeRepository.update(recipe)
+
+    async def deleteRecipe(self, recipeId: int, userId: int) -> None:
+        recipe = await self.getRecipeById(recipeId=recipeId, userId=userId)
+        await self.recipeRepository.delete(recipe)
+
+
+RecipeServiceDep = Annotated[RecipeService, Depends(RecipeService)]
