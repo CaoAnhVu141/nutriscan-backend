@@ -1,0 +1,61 @@
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.modules.recipe.enums.RecipeDifficulty import RecipeDifficulty
+from app.modules.recipe.enums.RecipeSource import RecipeSource
+
+
+class RecipeIngredientResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    quantity: Decimal | None
+    unit: str | None
+    isAvailable: bool
+    note: str | None
+
+
+class RecipeStepResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    stepNumber: int
+    instruction: str
+    durationMinutes: int | None
+
+
+class RecipeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    userId: int
+    title: str
+    description: str | None
+    cuisine: str | None
+    difficulty: RecipeDifficulty
+    servings: int
+    prepMinutes: int | None
+    cookMinutes: int | None
+    estimatedCost: Decimal | None
+    caloriesPerServing: Decimal | None
+    proteinG: Decimal | None
+    carbsG: Decimal | None
+    fatG: Decimal | None
+    source: RecipeSource
+    isFavorite: bool
+    createdAt: datetime
+    updatedAt: datetime
+
+    ingredients: list[RecipeIngredientResponse] = Field(default_factory=list)
+    steps: list[RecipeStepResponse] = Field(default_factory=list)
+
+
+class RecipeSuggestionResponse(BaseModel):
+
+    recipe: RecipeResponse
+    matchScore: int
+    missingIngredients: list[str] = Field(default_factory=list)
+    dislikedUsed: list[str] = Field(default_factory=list)

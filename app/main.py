@@ -13,6 +13,7 @@ from app.modules.pantry.controller.IngredientController import router as ingredi
 from app.modules.pantry.controller.KitchenToolController import router as kitchenToolRouter
 from app.modules.pantry.controller.ShoppingItemController import router as shoppingItemRouter
 from app.modules.pantry.controller.PantryController import router as pantryRouter
+from app.modules.recipe.controller.RecipeController import router as recipeRouter
 app = FastAPI(title=settings.APP_NAME, version="0.1.0")
 
 app.add_middleware(
@@ -32,6 +33,7 @@ for apiRouter in (
     ingredientRouter,
     kitchenToolRouter,
     shoppingItemRouter,
+    recipeRouter,
 ):
     app.include_router(apiRouter, prefix=settings.API_V1_PREFIX)
 

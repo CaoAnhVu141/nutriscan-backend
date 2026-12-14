@@ -1,0 +1,23 @@
+from pydantic import BaseModel, Field
+
+from app.modules.user.enums.DietStyle import DietStyle
+from app.modules.user.enums.SpiceLevel import SpiceLevel
+
+
+class RecipeGenerationInput(BaseModel):
+
+    availableIngredients: list[str] = Field(default_factory=list)
+    availableTools: list[str] = Field(default_factory=list)
+
+    # Dị ứng: cấm tuyệt đối. Không thích: hạn chế, vẫn chấp nhận nếu bí.
+    allergicIngredients: list[str] = Field(default_factory=list)
+    dislikedIngredients: list[str] = Field(default_factory=list)
+
+    favoriteCuisines: list[str] = Field(default_factory=list)
+
+    spiceLevel: SpiceLevel | None = None
+    dietStyle: DietStyle | None = None
+    budgetPerMeal: float | None = Field(default=None, ge=0)
+
+    servings: int = Field(default=2, ge=1, le=20)
+    recipeCount: int = Field(default=3, ge=1, le=5)
