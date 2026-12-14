@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.common.exception.base import BadRequestError, NotFoundError
+from app.modules.nutrition.service.NutritionService import NutritionServiceDep
 from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
 from app.modules.pantry.repository.KitchenToolRepository import KitchenToolRepositoryDep
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
@@ -33,11 +34,13 @@ class RecipeService:
         ingredientRepository: IngredientRepositoryDep,
         kitchenToolRepository: KitchenToolRepositoryDep,
         recipeClient: MockRecipeClientDep,
+        nutritionService: NutritionServiceDep,
     ) -> None:
         self.recipeRepository = recipeRepository
         self.ingredientRepository = ingredientRepository
         self.kitchenToolRepository = kitchenToolRepository
         self.recipeClient = recipeClient
+        self.nutritionService = nutritionService
 
     async def buildGenerationInput(
         self,
@@ -143,6 +146,12 @@ class RecipeService:
             raise BadRequestError(RecipeError.NO_RECIPE_MATCHED)
 
         entities = [self.toEntity(result, user.id) for result in accepted]
+
+        # Tính dinh dưỡng trước khi lưu, để INSERT một lần là xong,
+        # khỏi phải UPDATE lại ngay sau đó
+        for entity in entities:
+            self.nutritionService.applyToRecipe(entity)
+
         await self.recipeRepository.saveAll(entities)
 
         return list(zip(entities, accepted))
