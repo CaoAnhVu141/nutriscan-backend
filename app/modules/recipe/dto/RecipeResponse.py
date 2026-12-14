@@ -59,3 +59,7 @@ class RecipeSuggestionResponse(BaseModel):
     matchScore: int
     missingIngredients: list[str] = Field(default_factory=list)
     dislikedUsed: list[str] = Field(default_factory=list)
+
+    # Tính được dinh dưỡng cho bao nhiêu phần trăm số nguyên liệu.
+    # Dưới 50% thì FE nên hiện "ước tính" thay vì con số chính xác.
+    nutritionCoverage: int = Field(default=0, ge=0, le=100)
