@@ -6,6 +6,9 @@ from app.modules.user.entity.UserProfile import UserProfile
 from app.modules.pantry.entity.Ingredient import Ingredient
 from app.modules.pantry.entity.KitchenTool import KitchenTool
 from app.modules.pantry.entity.ShoppingItem import ShoppingItem
+from app.modules.recipe.entity.Recipe import Recipe
+from app.modules.recipe.entity.RecipeIngredient import RecipeIngredient
+from app.modules.recipe.entity.RecipeStep import RecipeStep
 __all__ = [
     "User",
     "UserFavoriteCuisine",
@@ -14,4 +17,7 @@ __all__ = [
     "Ingredient",
     "KitchenTool",
     "ShoppingItem",
+    "Recipe",
+    "RecipeIngredient",
+    "RecipeStep",
 ]
