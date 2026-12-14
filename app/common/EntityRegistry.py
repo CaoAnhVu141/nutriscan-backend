@@ -9,6 +9,7 @@ from app.modules.pantry.entity.ShoppingItem import ShoppingItem
 from app.modules.recipe.entity.Recipe import Recipe
 from app.modules.recipe.entity.RecipeIngredient import RecipeIngredient
 from app.modules.recipe.entity.RecipeStep import RecipeStep
+from app.modules.nutrition.entity.MealLog import MealLog
 __all__ = [
     "User",
     "UserFavoriteCuisine",
@@ -20,4 +21,5 @@ __all__ = [
     "Recipe",
     "RecipeIngredient",
     "RecipeStep",
+    "MealLog"
 ]

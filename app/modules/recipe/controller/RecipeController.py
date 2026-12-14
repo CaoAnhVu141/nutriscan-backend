@@ -26,7 +26,7 @@ async def generateRecipes(
     currentUser: CurrentUser,
     service: RecipeServiceDep,
 ):
-    pairs = await service.generateRecipes(user=currentUser, request=request)
+    suggestions = await service.generateRecipes(user=currentUser, request=request)
 
     return ApiResponse.ok(
         [
@@ -35,8 +35,9 @@ async def generateRecipes(
                 matchScore=result.matchScore,
                 missingIngredients=result.missingIngredients,
                 dislikedUsed=result.dislikedUsed,
+                nutritionCoverage=nutrition.coveragePercent,
             )
-            for recipe, result in pairs
+            for recipe, result, nutrition in suggestions
         ],
         RecipeSuccess.RECIPES_GENERATED,
     )
