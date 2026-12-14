@@ -25,6 +25,21 @@ PENALTY_OVER_BUDGET = 25
 # Vượt quá 1.5 lần ngân sách thì loại thẳng, gợi ý cũng vô nghĩa
 BUDGET_HARD_LIMIT_RATIO = Decimal("1.5")
 
+# Dụng cụ cơ bản bếp nào cũng có, user không bao giờ nhập vào tủ dụng cụ.
+# Không có danh sách này thì mọi món đều bị loại vì thiếu "bếp".
+BASIC_TOOLS = (
+    "bep",
+    "dao",
+    "thot",
+    "bat",
+    "dia",
+    "to",
+    "muong",
+    "dua",
+    "ro",
+    "chen",
+)
+
 
 class RuleEngine:
     """
@@ -42,6 +57,9 @@ class RuleEngine:
         """
         text = unicodedata.normalize("NFD", value.strip().lower())
         text = "".join(char for char in text if unicodedata.category(char) != "Mn")
+        # đ/Đ không phải nguyên âm có dấu phụ nên NFD không tách được,
+        # phải thay tay, nếu không 'đậu phộng' sẽ không khớp 'dau phong'
+        text = text.replace("đ", "d")
         return " ".join(text.split())
 
     @classmethod
@@ -66,6 +84,12 @@ class RuleEngine:
             for name in names
             if any(cls.isMatched(name, item) for item in pool)
         ]
+
+    @classmethod
+    def isBasicTool(cls, tool: str) -> bool:
+        """Dụng cụ cơ bản thì mặc định coi như có, không bắt user phải khai."""
+        normalized = cls.normalizeName(tool)
+        return any(basic in normalized for basic in BASIC_TOOLS)
 
     @classmethod
     def evaluateRecipe(
@@ -93,7 +117,8 @@ class RuleEngine:
         missingTools = [
             tool
             for tool in recipe.requiredTools
-            if not any(
+            if not cls.isBasicTool(tool)
+            and not any(
                 cls.isMatched(tool, owned)
                 for owned in generationInput.availableTools
             )
@@ -106,72 +131,3 @@ class RuleEngine:
                 isRejected=True,
                 rejectReason=RecipeRejectReason.MISSING_TOOL,
             )
-
-        # Luật 3 — ngân sách
-        budgetLimit: Decimal | None = None
-        if generationInput.budgetPerMeal is not None:
-            budgetLimit = Decimal(str(generationInput.budgetPerMeal)) * recipe.servings
-
-        isOverBudget = False
-        if budgetLimit is not None and recipe.estimatedCost is not None:
-            if recipe.estimatedCost > budgetLimit * BUDGET_HARD_LIMIT_RATIO:
-                return RecipeMatchResult(
-                    recipe=recipe,
-                    matchScore=0,
-                    isRejected=True,
-                    rejectReason=RecipeRejectReason.OVER_BUDGET,
-                )
-            isOverBudget = recipe.estimatedCost > budgetLimit
-
-        # Luật 4 — nguyên liệu: đếm đã có / còn thiếu
-        available = cls.findMatches(
-            ingredientNames, generationInput.availableIngredients
-        )
-        availableSet = set(available)
-        missing = [name for name in ingredientNames if name not in availableSet]
-
-        # Luật 5 — nguyên liệu không thích: chỉ trừ điểm
-        disliked = cls.findMatches(
-            ingredientNames, generationInput.dislikedIngredients
-        )
-
-        score = BASE_SCORE
-        score -= len(missing) * PENALTY_MISSING_INGREDIENT
-        score -= len(disliked) * PENALTY_DISLIKED
-        if isOverBudget:
-            score -= PENALTY_OVER_BUDGET
-
-        return RecipeMatchResult(
-            recipe=recipe,
-            matchScore=max(0, min(100, score)),
-            availableIngredients=available,
-            missingIngredients=missing,
-            dislikedUsed=disliked,
-            isRejected=False,
-        )
-
-    @classmethod
-    def evaluateAll(
-        cls,
-        recipes: list[GeneratedRecipe],
-        generationInput: RecipeGenerationInput,
-    ) -> list[RecipeMatchResult]:
-        """Chấm toàn bộ, giữ cả món bị loại — hữu ích khi debug prompt."""
-        return [cls.evaluateRecipe(recipe, generationInput) for recipe in recipes]
-
-    @classmethod
-    def filterRecipes(
-        cls,
-        recipes: list[GeneratedRecipe],
-        generationInput: RecipeGenerationInput,
-    ) -> list[RecipeMatchResult]:
-        """Chỉ giữ món hợp lệ, món khớp nhất xếp lên đầu."""
-        accepted = [
-            result
-            for result in cls.evaluateAll(recipes, generationInput)
-            if not result.isRejected
-        ]
-        return sorted(accepted, key=lambda result: result.matchScore, reverse=True)
-
-
-RuleEngineDep = Annotated[RuleEngine, Depends(RuleEngine)]
