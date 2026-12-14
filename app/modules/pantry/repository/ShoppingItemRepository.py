@@ -2,7 +2,7 @@
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.common.dependency import DbSession
 from app.modules.pantry.entity.ShoppingItem import ShoppingItem

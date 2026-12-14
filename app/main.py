@@ -28,6 +28,7 @@ registerExceptionHandlers(app)
 for apiRouter in (
     authRouter,
     userRouter,
+    pantryRouter,
     ingredientRouter,
     kitchenToolRouter,
     shoppingItemRouter,
