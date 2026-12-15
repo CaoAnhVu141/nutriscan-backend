@@ -14,7 +14,7 @@ from app.modules.recipe.entity.RecipeIngredient import RecipeIngredient
 from app.modules.recipe.entity.RecipeStep import RecipeStep
 from app.modules.recipe.enums.RecipeError import RecipeError
 from app.modules.recipe.enums.RecipeSource import RecipeSource
-from app.modules.recipe.integration.MockRecipeClient import MockRecipeClientDep
+from app.modules.recipe.integration.RecipeClientProvider import RecipeClientDep
 from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
 )
@@ -34,7 +34,7 @@ class RecipeService:
         recipeRepository: RecipeRepositoryDep,
         ingredientRepository: IngredientRepositoryDep,
         kitchenToolRepository: KitchenToolRepositoryDep,
-        recipeClient: MockRecipeClientDep,
+        recipeClient: RecipeClientDep,
         nutritionService: NutritionServiceDep,
     ) -> None:
         self.recipeRepository = recipeRepository
