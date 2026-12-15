@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     # External APIs
     OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4o"
+    OPENAI_TIMEOUT_SECONDS: int = 60
     USDA_API_KEY: str = ""
 
     # CORS — chuỗi phân tách bằng dấu phẩy, vd "https://nutriscan.vn,http://localhost:3000"

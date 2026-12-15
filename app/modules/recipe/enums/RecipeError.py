@@ -5,3 +5,5 @@ class RecipeError(MessageCode):
     RECIPE_NOT_FOUND = "Không tìm thấy công thức"
     EMPTY_PANTRY = "Tủ nguyên liệu đang trống, hãy thêm nguyên liệu trước khi gợi ý món"
     NO_RECIPE_MATCHED = "Không tìm được món nào phù hợp với nguyên liệu và điều kiện hiện tại"
+    LLM_UNAVAILABLE = "Không kết nối được dịch vụ gợi ý món, vui lòng thử lại sau"
+    LLM_BAD_RESPONSE = "Dịch vụ gợi ý món trả về dữ liệu không hợp lệ"
