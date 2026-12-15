@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Enum, Integer, String, Text
+from sqlalchemy import Boolean, Enum, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.common.database import Base, TimestampMixin
@@ -15,6 +15,14 @@ if TYPE_CHECKING:
 class User(Base, TimestampMixin):
 
     __tablename__ = "users"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "provider",
+            "external_account_id",
+            name="uq_users_provider_external_account_id",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
 

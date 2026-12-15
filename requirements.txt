@@ -23,3 +23,6 @@ python-multipart==0.0.20
 # --- Test ---
 pytest
 pytest-asyncio
+
+google-auth==2.63.6
+requests==2.34.2
