@@ -13,3 +13,5 @@ class PantrySuccess(MessageCode):
     SHOPPING_ITEM_CREATED = "Thêm vào danh sách cần mua thành công"
     SHOPPING_ITEM_UPDATED = "Cập nhật sản phẩm thành công"
     SHOPPING_ITEM_DELETED = "Xoá sản phẩm thành công"
+    INGREDIENTS_SCANNED = "Nhận diện nguyên liệu thành công"
+    INGREDIENTS_BULK_CREATED = "Thêm nguyên liệu vào tủ thành công"

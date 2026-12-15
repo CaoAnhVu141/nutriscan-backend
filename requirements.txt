@@ -19,7 +19,7 @@ httpx
 
 # --- AI / external APIs ---
 openai==1.109.1
-
+python-multipart==0.0.20
 # --- Test ---
 pytest
 pytest-asyncio

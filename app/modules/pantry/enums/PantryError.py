@@ -6,3 +6,6 @@ class PantryError(MessageCode):
     KITCHEN_TOOL_NOT_FOUND = "Không tìm thấy dụng cụ nhà bếp"
     SHOPPING_ITEM_NOT_FOUND = "Không tìm thấy sản phẩm trong danh sách cần mua"
     NO_UPDATE_DATA = "Không có dữ liệu để cập nhật"
+    IMAGE_REQUIRED = "Vui lòng chọn một ảnh"
+    IMAGE_TOO_LARGE = "Ảnh quá lớn, tối đa 5MB"
+    VISION_UNAVAILABLE = "Không nhận diện được ảnh, vui lòng thử lại sau"
