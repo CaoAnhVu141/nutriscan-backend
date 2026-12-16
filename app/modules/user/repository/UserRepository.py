@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.common.dependency import DbSession
 from app.modules.user.entity.User import User
+from app.modules.user.enums.AuthProvider import AuthProvider
 
 
 class UserRepository:
@@ -17,6 +18,13 @@ class UserRepository:
 
     async def findByEmail(self, email: str) -> User | None:
         stmt = select(User).where(User.email == email)
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    async def findByGoogleId(self, googleId: str) -> User | None:
+        stmt = select(User).where(
+            User.provider == AuthProvider.GOOGLE,
+            User.externalAccountId == googleId,
+        )
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
     async def existsByEmail(self, email: str) -> bool:
@@ -37,5 +45,6 @@ class UserRepository:
 
     async def flush(self) -> None:
         await self.db.flush()
+
 
 UserRepositoryDep = Annotated[UserRepository, Depends(UserRepository)]

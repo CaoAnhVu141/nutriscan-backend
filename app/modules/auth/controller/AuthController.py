@@ -1,4 +1,5 @@
 from fastapi import APIRouter, status
+from app.modules.auth.dto.GoogleLoginRequest import GoogleLoginRequest
 
 from app.common.dto.ApiResponse import ApiResponse
 from app.modules.auth.dto.LoginRequest import LoginRequest
@@ -41,3 +42,14 @@ async def login(payload: LoginRequest, service: AuthServiceDep):
 async def refresh(payload: RefreshTokenRequest, service: AuthServiceDep):
     tokens = await service.refresh(payload.refreshToken)
     return ApiResponse.ok(tokens, AuthSuccess.TOKEN_REFRESHED)
+@router.post(
+    "/google",
+    response_model=ApiResponse[TokenResponse],
+    summary="Đăng nhập và đăng ký bằng Google",
+)
+async def loginGoogle(
+    payload: GoogleLoginRequest,
+    authService: AuthServiceDep,
+):
+    tokens = await authService.loginGoogle(payload)
+    return ApiResponse.ok(tokens, AuthSuccess.LOGGED_IN)
