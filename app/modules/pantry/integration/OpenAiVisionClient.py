@@ -24,6 +24,10 @@ Quy tắc:
 4. confidence là số nguyên 0-100, thể hiện mức chắc chắn của bạn.
 5. category phải là một trong: {categories}
 6. Không thấy nguyên liệu nào thì trả về danh sách rỗng.
+7. Chỉ nhận diện nguyên liệu nhìn thấy rõ trong ảnh. Không suy đoán nguyên liệu
+   bị che khuất, gia vị không thấy được, hay món ăn từ bao bì/trang trí.
+8. Nếu không chắc tên cụ thể, dùng tên nhóm phổ thông (ví dụ "Rau xanh")
+   và hạ confidence. Không tạo nhiều mục cho cùng một nguyên liệu.
 
 Cấu trúc:
 {{"ingredients": [{{"name": "Cà chua", "category": "vegetable", "confidence": 92}}]}}
@@ -63,7 +67,7 @@ class OpenAiVisionClient:
                         "role": "user",
                         "content": [
                             {"type": "text", "text": self.buildPrompt()},
-                            {"type": "image_url", "image_url": {"url": dataUrl}},
+                            {"type": "image_url", "image_url": {"url": dataUrl, "detail": "high"}},
                         ],
                     }
                 ],
