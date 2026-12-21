@@ -14,7 +14,8 @@ from app.modules.pantry.enums.PantryError import PantryError
 logger = logging.getLogger(__name__)
 
 VISION_PROMPT = """\
-Bạn nhìn ảnh và liệt kê các nguyên liệu nấu ăn thấy được.
+Bạn nhìn ảnh và liệt kê các nguyên liệu nấu ăn thấy được. Mục tiêu là ghi
+nhận những gì thật sự có trong ảnh, không tạo danh sách theo một công thức món ăn.
 
 Quy tắc:
 1. CHỈ trả về JSON hợp lệ, không giải thích, không bọc markdown.
@@ -27,10 +28,20 @@ Quy tắc:
 7. Chỉ nhận diện nguyên liệu nhìn thấy rõ trong ảnh. Không suy đoán nguyên liệu
    bị che khuất, gia vị không thấy được, hay món ăn từ bao bì/trang trí.
 8. Nếu không chắc tên cụ thể, dùng tên nhóm phổ thông (ví dụ "Rau xanh")
-   và hạ confidence. Không tạo nhiều mục cho cùng một nguyên liệu.
+   và hạ confidence. Gộp các vật cùng loại vào một mục, không lặp tên.
+9. quantity và unit là số lượng ước tính TỪ HÌNH, chỉ điền khi đếm được
+   vật riêng lẻ hoặc đọc rõ số lượng trên bao bì. Ví dụ: 3 quả cà chua
+   => quantity 3, unit "quả"; 2 hộp sữa => quantity 2, unit "hộp".
+10. Không đoán khối lượng/thể tích từ kích thước ảnh. Không tự đặt 100 g,
+    1 kg, 1 lít, hay hạn sử dụng nếu không nhìn thấy rõ. Nếu không đếm được,
+    để cả quantity và unit là null. Số lượng phải là số dương.
+11. Với nguyên liệu đóng gói, chỉ ghi tên thực phẩm khi nhãn hoặc phần bên
+    trong đủ rõ để nhận diện. Không coi chữ quảng cáo trên bao bì là thực phẩm.
 
 Cấu trúc:
-{{"ingredients": [{{"name": "Cà chua", "category": "vegetable", "confidence": 92}}]}}
+{{"ingredients": [{{"name": "Cà chua", "category": "vegetable", "confidence": 92,
+"quantity": 3, "unit": "quả"}}, {{"name": "Rau xanh", "category": "vegetable",
+"confidence": 55, "quantity": null, "unit": null}}]}}
 """
 
 
@@ -90,7 +101,14 @@ class OpenAiVisionClient:
             try:
                 detected.append(DetectedIngredient.model_validate(item))
             except ValidationError as error:
-                # Bỏ qua phần tử lỗi, giữ những cái còn lại
+                # Số lượng AI sai định dạng không nên làm mất tên nguyên liệu.
+                if isinstance(item, dict):
+                    withoutQuantity = {**item, "quantity": None, "unit": None}
+                    try:
+                        detected.append(DetectedIngredient.model_validate(withoutQuantity))
+                        continue
+                    except ValidationError:
+                        pass
                 logger.warning("Bỏ qua 1 nguyên liệu lệch schema: %s", error)
 
         return detected
