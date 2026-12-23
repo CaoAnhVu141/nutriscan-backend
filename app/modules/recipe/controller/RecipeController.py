@@ -4,6 +4,8 @@ from fastapi import APIRouter, Query, status
 
 from app.common.dto.ApiResponse import ApiResponse
 from app.modules.auth.dependency.CurrentUser import CurrentUser
+from app.modules.recipe.dto.RecipeCatalog import RECIPE_CATALOG
+from app.modules.recipe.dto.RecipeCatalogResponse import RecipeCatalogItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeResponse import (
     RecipeResponse,
@@ -13,6 +15,15 @@ from app.modules.recipe.enums.RecipeSuccess import RecipeSuccess
 from app.modules.recipe.service.RecipeService import RecipeServiceDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
+
+
+@router.get(
+    "/catalog",
+    response_model=ApiResponse[list[RecipeCatalogItem]],
+    summary="Danh mục món tham khảo",
+)
+async def getRecipeCatalog():
+    return ApiResponse.ok(list(RECIPE_CATALOG))
 
 
 @router.post(

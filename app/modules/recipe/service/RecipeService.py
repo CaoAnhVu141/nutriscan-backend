@@ -23,9 +23,7 @@ from app.modules.recipe.service.RuleEngine import RuleEngine
 from app.modules.user.entity.User import User
 from app.modules.user.enums.RestrictionType import RestrictionType
 
-# Lấy rộng tay để prompt thấy được gần như toàn bộ tủ
 PANTRY_FETCH_LIMIT = 200
-
 
 class RecipeService:
 
