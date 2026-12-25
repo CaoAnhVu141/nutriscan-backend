@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
-
+from app.modules.recipe.dto.IngredientAvailability import IngredientAvailability
 from app.modules.recipe.enums.RecipeDifficulty import RecipeDifficulty
 from app.modules.recipe.enums.RecipeSource import RecipeSource
 
@@ -59,6 +59,11 @@ class RecipeSuggestionResponse(BaseModel):
     matchScore: int
     missingIngredients: list[str] = Field(default_factory=list)
     dislikedUsed: list[str] = Field(default_factory=list)
+    ingredientAvailability: list[IngredientAvailability] = Field(
+        default_factory=list
+    )
+    unknownIngredients: list[str] = Field(default_factory=list)
+    canCook: bool = False
 
     # Tính được dinh dưỡng cho bao nhiêu phần trăm số nguyên liệu.
     # Dưới 50% thì FE nên hiện "ước tính" thay vì con số chính xác.
