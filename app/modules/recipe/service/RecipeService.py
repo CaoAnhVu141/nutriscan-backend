@@ -46,7 +46,6 @@ class RecipeService:
         user: User,
         request: RecipeGenerateRequest,
     ) -> RecipeGenerationInput:
-        """Gom tủ nguyên liệu, tủ dụng cụ và hồ sơ cá nhân thành input cho LLM."""
 
         ingredients = await self.ingredientRepository.findAllByUserId(
             userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
@@ -88,7 +87,6 @@ class RecipeService:
 
     @staticmethod
     def toEntity(result: RecipeMatchResult, userId: int) -> Recipe:
-        """Chuyển công thức đã qua Rule Engine thành entity để lưu DB."""
 
         generated = result.recipe
         availableSet = set(result.availableIngredients)
@@ -146,8 +144,6 @@ class RecipeService:
 
         entities = [self.toEntity(result, user.id) for result in accepted]
 
-        # Tính dinh dưỡng trước khi lưu, để INSERT một lần là xong,
-        # khỏi phải UPDATE lại ngay sau đó
         nutritions = [
             self.nutritionService.applyToRecipe(entity) for entity in entities
         ]

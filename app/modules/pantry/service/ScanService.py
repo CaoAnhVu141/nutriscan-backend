@@ -1,8 +1,9 @@
 from typing import Annotated
+from decimal import Decimal
 
 from fastapi import Depends, UploadFile
 
-from app.common.exception.base import BadRequestError
+from app.common.exception.base import BadRequestError, NotFoundError
 from app.modules.pantry.dto.DetectedIngredient import ScanResultResponse
 from app.modules.pantry.dto.IngredientBulkCreateRequest import (
     IngredientBulkCreateRequest,
@@ -13,7 +14,11 @@ from app.modules.pantry.integration.VisionClientProvider import VisionClientDep
 from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5MB
+MAX_QUANTITY = Decimal("999999999.999")
 
+
+def normalizeBatchText(value: str) -> str:
+    return " ".join(value.split()).casefold()
 
 class ScanService:
 
@@ -57,8 +62,28 @@ class ScanService:
         request: IngredientBulkCreateRequest,
     ) -> list[Ingredient]:
 
-        entities = [
-            Ingredient(
+        results: list[Ingredient] = []
+        for item in request.ingredients:
+            if item.mergeIntoId is not None:
+                existing = await self.ingredientRepository.findByIdAndUserIdForUpdate(
+                    ingredientId=item.mergeIntoId, userId=userId
+                )
+                if existing is None:
+                    raise NotFoundError(PantryError.INGREDIENT_NOT_FOUND)
+                if (
+                    normalizeBatchText(existing.name) != normalizeBatchText(item.name)
+                    or normalizeBatchText(existing.unit) != normalizeBatchText(item.unit)
+                    or existing.expiryDate != item.expiryDate
+                ):
+                    raise BadRequestError(PantryError.INGREDIENT_BATCH_MISMATCH)
+                newQuantity = existing.quantity + item.quantity
+                if newQuantity > MAX_QUANTITY:
+                    raise BadRequestError(PantryError.INGREDIENT_QUANTITY_OVERFLOW)
+                existing.quantity = newQuantity
+                results.append(await self.ingredientRepository.update(existing))
+                continue
+
+            entity = Ingredient(
                 userId=userId,
                 name=item.name,
                 quantity=item.quantity,
@@ -66,13 +91,9 @@ class ScanService:
                 expiryDate=item.expiryDate,
                 category=item.category.value,
             )
-            for item in request.ingredients
-        ]
+            results.append(await self.ingredientRepository.save(entity))
 
-        for entity in entities:
-            await self.ingredientRepository.save(entity)
-
-        return entities
+        return results
 
 
 ScanServiceDep = Annotated[ScanService, Depends(ScanService)]

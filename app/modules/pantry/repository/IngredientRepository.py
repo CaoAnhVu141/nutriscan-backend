@@ -43,6 +43,17 @@ class IngredientRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def findByIdAndUserIdForUpdate(
+        self, ingredientId: int, userId: int
+    ) -> Ingredient | None:
+        stmt = (
+            select(Ingredient)
+            .where(Ingredient.id == ingredientId, Ingredient.userId == userId)
+            .with_for_update()
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def findAllByUserId(
         self,
         userId: int,
