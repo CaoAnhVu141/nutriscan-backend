@@ -230,12 +230,18 @@ class RuleEngine:
                 )
             isOverBudget = recipe.estimatedCost > budgetLimit
 
-        # Luật 4 — nguyên liệu: đếm đã có / còn thiếu
-        available = cls.findMatches(
-            ingredientNames, generationInput.availableIngredients
-        )
-        availableSet = set(available)
-        missing = [name for name in ingredientNames if name not in availableSet]
+        # Luật 4 — chỉ tính là có khi số lượng thực trong tủ đủ cho công thức.
+        availability = [
+            check_ingredient_quantity(item, generationInput.pantryStock)
+            for item in recipe.ingredients
+        ]
+        available = [item.name for item in availability if item.status == "enough"]
+        missing = [
+            item.name
+            for item in availability
+            if item.status in ("missing", "insufficient")
+        ]
+        unknown = [item.name for item in availability if item.status == "unknown"]
 
         # Luật 5 — nguyên liệu không thích: chỉ trừ điểm
         disliked = cls.findMatches(
@@ -244,6 +250,7 @@ class RuleEngine:
 
         score = BASE_SCORE
         score -= len(missing) * PENALTY_MISSING_INGREDIENT
+        score -= len(unknown) * 6
         score -= len(disliked) * PENALTY_DISLIKED
         if isOverBudget:
             score -= PENALTY_OVER_BUDGET
@@ -253,6 +260,8 @@ class RuleEngine:
             matchScore=max(0, min(100, score)),
             availableIngredients=available,
             missingIngredients=missing,
+            unknownIngredients=unknown,
+            ingredientAvailability=availability,
             dislikedUsed=disliked,
             isRejected=False,
         )
