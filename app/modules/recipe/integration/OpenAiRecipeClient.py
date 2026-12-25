@@ -16,10 +16,6 @@ from app.modules.recipe.integration.RecipePromptBuilder import RecipePromptBuild
 
 logger = logging.getLogger(__name__)
 
-# Thấp để GPT bám sát ràng buộc nguyên liệu, không "sáng tác" thêm món lạ
-TEMPERATURE = 0.7
-
-
 class OpenAiRecipeClient:
 
     def __init__(self) -> None:
@@ -39,7 +35,6 @@ class OpenAiRecipeClient:
             completion = await self.client.chat.completions.create(
                 model=settings.OPENAI_MODEL,
                 messages=messages,
-                temperature=TEMPERATURE,
                 response_format={"type": "json_object"},
             )
         except OpenAIError as error:

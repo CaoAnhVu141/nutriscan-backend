@@ -42,12 +42,18 @@ async def generateRecipes(
     return ApiResponse.ok(
         [
             RecipeSuggestionResponse(
-                recipe=RecipeResponse.model_validate(recipe),
-                matchScore=result.matchScore,
-                missingIngredients=result.missingIngredients,
-                dislikedUsed=result.dislikedUsed,
-                nutritionCoverage=nutrition.coveragePercent,
-            )
+            recipe=RecipeResponse.model_validate(recipe),
+            matchScore=result.matchScore,
+            missingIngredients=result.missingIngredients,
+            unknownIngredients=result.unknownIngredients,
+            ingredientAvailability=result.ingredientAvailability,
+            canCook=bool(result.ingredientAvailability) and all(
+                item.status == "enough"
+                for item in result.ingredientAvailability
+            ),
+            dislikedUsed=result.dislikedUsed,
+            nutritionCoverage=nutrition.coveragePercent,
+        )
             for recipe, result, nutrition in suggestions
         ],
         RecipeSuccess.RECIPES_GENERATED,
