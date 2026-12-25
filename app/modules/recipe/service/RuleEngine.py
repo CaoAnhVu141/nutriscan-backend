@@ -4,7 +4,11 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.modules.recipe.dto.GeneratedRecipe import GeneratedRecipe
+from app.modules.recipe.dto.GeneratedRecipe import GeneratedRecipe, GeneratedRecipeIngredient
+from app.modules.recipe.dto.IngredientAvailability import (
+    IngredientAvailability,
+    PantryStockItem,
+)
 from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
 from app.modules.recipe.enums.RecipeRejectReason import RecipeRejectReason
 from app.modules.recipe.integration.RecipeGenerationInput import (
@@ -41,6 +45,90 @@ BASIC_TOOLS = (
 )
 
 
+UNIT_FACTORS: dict[str, tuple[str, Decimal]] = {
+    "g": ("mass", Decimal("1")),
+    "kg": ("mass", Decimal("1000")),
+    "ml": ("volume", Decimal("1")),
+    "l": ("volume", Decimal("1000")),
+    "lít": ("volume", Decimal("1000")),
+}
+
+
+def normalize_stock_name(value: str) -> str:
+    # Giữ dấu tiếng Việt: "cá" không được khớp nhầm với "cà".
+    return " ".join(value.strip().casefold().split())
+
+
+def unit_spec(value: str) -> tuple[str, Decimal]:
+    unit = " ".join(value.strip().casefold().split())
+    # Đơn vị chưa biết chỉ so được với chính nó.
+    return UNIT_FACTORS.get(unit, (unit, Decimal("1")))
+
+
+def check_ingredient_quantity(
+    required: GeneratedRecipeIngredient,
+    stock: list[PantryStockItem],
+) -> IngredientAvailability:
+    matching = [
+        item for item in stock
+        if normalize_stock_name(item.name) == normalize_stock_name(required.name)
+    ]
+
+    if not matching:
+        return IngredientAvailability(
+            name=required.name,
+            status="missing",
+            requiredQuantity=required.quantity,
+            availableQuantity=Decimal("0"),
+            missingQuantity=required.quantity,
+            unit=required.unit,
+        )
+
+    if required.quantity is None or not required.unit:
+        return IngredientAvailability(name=required.name, status="unknown")
+
+    required_kind, required_factor = unit_spec(required.unit)
+    compatible = [
+        item for item in matching
+        if unit_spec(item.unit)[0] == required_kind
+    ]
+
+    if not compatible:
+        return IngredientAvailability(
+            name=required.name,
+            status="unknown",
+            requiredQuantity=required.quantity,
+            unit=required.unit,
+        )
+
+    available = sum(
+        (
+            item.quantity * unit_spec(item.unit)[1] / required_factor
+            for item in compatible
+        ),
+        Decimal("0"),
+    )
+    shortage = max(Decimal("0"), required.quantity - available)
+
+    # Nếu còn lô cùng tên nhưng đơn vị không quy đổi được, không kết luận
+    # là thiếu bao nhiêu khi phần đã quy đổi vẫn chưa đủ.
+    if shortage > 0 and len(compatible) != len(matching):
+        status = "unknown"
+        missing_quantity = None
+    else:
+        status = "enough" if shortage == 0 else "insufficient"
+        missing_quantity = shortage
+
+    return IngredientAvailability(
+        name=required.name,
+        status=status,
+        requiredQuantity=required.quantity,
+        availableQuantity=available,
+        missingQuantity=missing_quantity,
+        unit=required.unit,
+    )
+
+
 class RuleEngine:
     """
     Lọc và chấm điểm công thức LLM trả về theo điều kiện thực tế của user.
@@ -64,10 +152,6 @@ class RuleEngine:
 
     @classmethod
     def isMatched(cls, candidate: str, target: str) -> bool:
-        """
-        Khớp hai chiều: 'thịt bò' khớp với 'thịt bò thăn' và ngược lại.
-        LLM hay viết tên dài hơn tên user nhập trong tủ.
-        """
         left = cls.normalizeName(candidate)
         right = cls.normalizeName(target)
 
@@ -78,7 +162,6 @@ class RuleEngine:
 
     @classmethod
     def findMatches(cls, names: list[str], pool: list[str]) -> list[str]:
-        """Những phần tử trong names tìm thấy ít nhất một cái khớp trong pool."""
         return [
             name
             for name in names
@@ -87,7 +170,6 @@ class RuleEngine:
 
     @classmethod
     def isBasicTool(cls, tool: str) -> bool:
-        """Dụng cụ cơ bản thì mặc định coi như có, không bắt user phải khai."""
         normalized = cls.normalizeName(tool)
         return any(basic in normalized for basic in BASIC_TOOLS)
 
