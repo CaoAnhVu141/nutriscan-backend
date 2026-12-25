@@ -18,6 +18,15 @@ Quy tắc bắt buộc:
 6. Mỗi món phải có ít nhất 3 bước nấu, viết bằng tiếng Việt, rõ ràng, có thể
    làm theo được.
 7. estimatedCost tính bằng VND cho toàn bộ món (không phải mỗi khẩu phần).
+8. Mỗi công thức là một phương án độc lập; không trừ nguyên liệu giữa các
+   công thức được gợi ý.
+9. Với MỌI nguyên liệu trong mỗi công thức, phải ghi quantity là số dương
+   và unit là đơn vị cụ thể. Tính lượng cần cho đúng số khẩu phần được yêu cầu.
+10. Ưu tiên món có lượng cần không vượt quá lượng đang có trong tủ.
+    Nếu cần nhiều hơn, vẫn ghi đúng lượng công thức cần; không tự tăng
+    số lượng tồn kho. Hệ thống sẽ tính phần còn thiếu sau đó.
+11. Các nguyên liệu nhập thêm nhưng chưa khai báo số lượng không được
+    mặc định là đủ cho công thức.
 """
 
 JSON_SCHEMA_HINT = """\
@@ -46,7 +55,6 @@ Trả về đúng cấu trúc sau:
 }
 """
 
-
 class RecipePromptBuilder:
     """Dựng prompt gửi cho LLM từ RecipeGenerationInput."""
 
@@ -56,12 +64,33 @@ class RecipePromptBuilder:
 
     @classmethod
     def buildUserPrompt(cls, generationInput: RecipeGenerationInput) -> str:
+        stock_lines = [
+            f"- {item.name}: {format(item.quantity, 'f')} {item.unit}"
+            for item in generationInput.pantryStock
+        ]
+
+        stock_names = {
+            item.name.strip().casefold()
+            for item in generationInput.pantryStock
+        }
+        extra_names = [
+            name for name in generationInput.availableIngredients
+            if name.strip().casefold() not in stock_names
+        ]
+
         lines = [
             f"Hãy gợi ý {generationInput.recipeCount} món ăn khác nhau "
             f"cho {generationInput.servings} người.",
             "",
-            "Nguyên liệu đang có: "
-            + cls.formatList(generationInput.availableIngredients, "không có gì"),
+            "Các lô nguyên liệu CÒN HẠN trong tủ "
+            "(tên: số lượng thực có + đơn vị):",
+            *(stock_lines or ["- Không có"]),
+            "",
+            "Nếu nhiều lô cùng nguyên liệu và cùng đơn vị hoặc đơn vị "
+            "quy đổi được, có thể cộng số lượng. Không tự quy đổi "
+            "giữa các đơn vị không tương thích như quả và g.",
+            "Nguyên liệu nhập thêm, CHƯA BIẾT số lượng: "
+            + cls.formatList(extra_names, "không có"),
             "Dụng cụ đang có: "
             + cls.formatList(generationInput.availableTools, "bếp cơ bản"),
             "Nguyên liệu DỊ ỨNG (cấm tuyệt đối): "
@@ -73,7 +102,9 @@ class RecipePromptBuilder:
         ]
 
         if generationInput.spiceLevel is not None:
-            lines.append(f"Mức độ cay mong muốn: {generationInput.spiceLevel.value}")
+            lines.append(
+                f"Mức độ cay mong muốn: {generationInput.spiceLevel.value}"
+            )
 
         if generationInput.dietStyle is not None:
             lines.append(f"Chế độ ăn: {generationInput.dietStyle.value}")
@@ -85,7 +116,6 @@ class RecipePromptBuilder:
             )
 
         lines.extend(["", JSON_SCHEMA_HINT])
-
         return "\n".join(lines)
 
     @classmethod

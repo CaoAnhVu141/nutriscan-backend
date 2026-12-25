@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends
@@ -7,6 +8,7 @@ from app.modules.nutrition.dto.NutritionFacts import RecipeNutrition
 from app.modules.nutrition.service.NutritionService import NutritionServiceDep
 from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
 from app.modules.pantry.repository.KitchenToolRepository import KitchenToolRepositoryDep
+from app.modules.recipe.dto.IngredientAvailability import PantryStockItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
 from app.modules.recipe.entity.Recipe import Recipe
@@ -47,14 +49,33 @@ class RecipeService:
         request: RecipeGenerateRequest,
     ) -> RecipeGenerationInput:
 
-        ingredients = await self.ingredientRepository.findAllByUserId(
-            userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
-        )
+        ingredients = []
+        offset = 0
+        while True:
+            page = await self.ingredientRepository.findAllByUserId(
+                userId=user.id, offset=offset, limit=PANTRY_FETCH_LIMIT
+            )
+            ingredients.extend(page)
+            if len(page) < PANTRY_FETCH_LIMIT:
+                break
+            offset += PANTRY_FETCH_LIMIT
+
         tools = await self.kitchenToolRepository.findAllByUserId(
             userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
         )
 
-        availableIngredients = [item.name for item in ingredients]
+        today = date.today()
+        pantryStock = [
+            PantryStockItem(
+                name=item.name,
+                quantity=item.quantity,
+                unit=item.unit,
+            )
+            for item in ingredients
+            if item.expiryDate >= today and item.quantity > 0
+        ]
+
+        availableIngredients = [item.name for item in pantryStock]
         availableIngredients.extend(
             name.strip() for name in request.extraIngredients if name.strip()
         )
@@ -66,6 +87,7 @@ class RecipeService:
 
         return RecipeGenerationInput(
             availableIngredients=availableIngredients,
+            pantryStock=pantryStock,
             availableTools=[tool.name for tool in tools],
             allergicIngredients=[
                 item.ingredientName
