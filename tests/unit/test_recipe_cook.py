@@ -145,3 +145,17 @@ def test_cook_rechecks_stock_after_a_successful_preview():
     assert repository.stock[0].quantity == Decimal("40")
     assert repository.deleted == []
     assert repository.updated == []
+
+
+def test_cook_uses_quantity_from_adjusted_servings():
+    repository = FakeIngredientRepository([batch(1, "150")])
+    service = RecipeService(FakeRecipeRepository(), repository, None, None, None)
+    scaled = asyncio.run(service.previewRecipeServings(10, 1, 3))
+
+    assert scaled.ingredients[0].quantity == Decimal("150.000")
+    result = asyncio.run(service.cookRecipe(
+        10, 1, request((1, str(scaled.ingredients[0].quantity), "g"))
+    ))
+
+    assert repository.deleted == [1]
+    assert result.recipe.canCook is False

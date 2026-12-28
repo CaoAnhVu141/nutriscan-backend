@@ -92,6 +92,21 @@ async def getRecipeById(
     return ApiResponse.ok(recipe)
 
 
+@router.get(
+    "/{recipeId}/servings-preview",
+    response_model=ApiResponse[RecipeResponse],
+    summary="Xem lượng nguyên liệu theo số khẩu phần, không sửa công thức gốc",
+)
+async def previewRecipeServings(
+    recipeId: int,
+    currentUser: CurrentUser,
+    service: RecipeServiceDep,
+    servings: Annotated[int, Query(ge=1, le=20)],
+):
+    recipe = await service.previewRecipeServings(recipeId, currentUser.id, servings)
+    return ApiResponse.ok(recipe)
+
+
 @router.post(
     "/{recipeId}/cook/preview",
     response_model=ApiResponse[RecipeCookPreviewResponse],
