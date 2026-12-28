@@ -62,7 +62,7 @@ def normalize_stock_name(value: str) -> str:
 def unit_spec(value: str) -> tuple[str, Decimal]:
     unit = " ".join(value.strip().casefold().split())
     # Đơn vị chưa biết chỉ so được với chính nó.
-    return UNIT_FACTORS.get(unit, (unit, Decimal("1")))
+    return UNIT_FACTORS.get(unit, (f"unit:{unit}", Decimal("1")))
 
 
 def check_ingredient_quantity(

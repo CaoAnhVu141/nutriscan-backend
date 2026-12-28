@@ -54,6 +54,23 @@ class IngredientRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def findConsumableByUserId(
+        self, userId: int, *, forUpdate: bool = False
+    ) -> list[Ingredient]:
+        stmt = (
+            select(Ingredient)
+            .where(
+                Ingredient.userId == userId,
+                Ingredient.expiryDate >= date.today(),
+                Ingredient.quantity > 0,
+            )
+            .order_by(Ingredient.expiryDate.asc(), Ingredient.id.asc())
+        )
+        if forUpdate:
+            stmt = stmt.with_for_update()
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def findAllByUserId(
         self,
         userId: int,

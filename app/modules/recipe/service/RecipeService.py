@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.common.exception.base import BadRequestError, NotFoundError
+from app.common.exception.base import BadRequestError, ConflictError, NotFoundError
 from app.modules.nutrition.dto.NutritionFacts import RecipeNutrition
 from app.modules.nutrition.service.NutritionService import NutritionServiceDep
 from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
@@ -11,6 +11,7 @@ from app.modules.pantry.repository.KitchenToolRepository import KitchenToolRepos
 from app.modules.recipe.dto.GeneratedRecipe import GeneratedRecipeIngredient
 from app.modules.recipe.dto.IngredientAvailability import IngredientAvailability, PantryStockItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
+from app.modules.recipe.dto.RecipeCook import RecipeCookRequest, RecipeCookPreviewResponse, RecipeCookResponse
 from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
 from app.modules.recipe.dto.RecipeResponse import RecipeResponse
 from app.modules.recipe.entity.Recipe import Recipe
@@ -24,6 +25,7 @@ from app.modules.recipe.integration.RecipeGenerationInput import (
 )
 from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
 from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity
+from app.modules.recipe.service.RecipeConsumptionPlanner import plan_recipe_consumption
 from app.modules.user.entity.User import User
 from app.modules.user.enums.RestrictionType import RestrictionType
 
@@ -245,6 +247,41 @@ class RecipeService:
         recipe = await self.getRecipeById(recipeId, userId)
         pantryStock = await self.getPantryStock(userId)
         return self.toCurrentRecipeResponse(recipe, pantryStock)
+
+    async def previewCookRecipe(
+        self, recipeId: int, userId: int, request: RecipeCookRequest
+    ) -> RecipeCookPreviewResponse:
+        recipe = await self.getRecipeById(recipeId, userId)
+        stock = await self.ingredientRepository.findConsumableByUserId(userId)
+        return plan_recipe_consumption(recipe, request, stock)
+
+    async def cookRecipe(
+        self, recipeId: int, userId: int, request: RecipeCookRequest
+    ) -> RecipeCookResponse:
+        recipe = await self.getRecipeById(recipeId, userId)
+        stock = await self.ingredientRepository.findConsumableByUserId(
+            userId, forUpdate=True
+        )
+        plan = plan_recipe_consumption(recipe, request, stock)
+        if not plan.canCook:
+            raise ConflictError(RecipeError.INSUFFICIENT_PANTRY_STOCK)
+
+        byId = {item.id: item for item in stock}
+        deductions = [deduction for item in plan.items for deduction in item.deductions]
+        for deduction in deductions:
+            batch = byId[deduction.pantryIngredientId]
+            remainingQuantity = batch.quantity - deduction.quantity
+            if remainingQuantity == 0:
+                await self.ingredientRepository.delete(batch)
+            else:
+                batch.quantity = remainingQuantity
+                await self.ingredientRepository.update(batch)
+
+        pantryStock = await self.getPantryStock(userId)
+        return RecipeCookResponse(
+            recipe=self.toCurrentRecipeResponse(recipe, pantryStock),
+            deductions=deductions,
+        )
 
     async def toggleFavorite(self, recipeId: int, userId: int) -> Recipe:
         recipe = await self.getRecipeById(recipeId=recipeId, userId=userId)
