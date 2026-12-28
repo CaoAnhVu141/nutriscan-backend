@@ -30,6 +30,9 @@ Quy tắc bắt buộc:
     mặc định là đủ cho công thức.
 12. Khi phù hợp với các quy tắc trên, ưu tiên dùng nguyên liệu còn hạn
     nhưng sẽ hết hạn trong 3 ngày tới. Không dùng nguyên liệu đã hết hạn.
+13. KHÔNG dùng nguyên liệu trong danh sách người dùng đã bỏ chọn, dù nó
+    vẫn còn trong tủ. Có thể gợi ý mua nguyên liệu mới không nằm trong
+    danh sách bỏ chọn.
 """
 
 JSON_SCHEMA_HINT = """\
@@ -106,6 +109,8 @@ class RecipePromptBuilder:
             "giữa các đơn vị không tương thích như quả và g.",
             "Nguyên liệu nhập thêm, CHƯA BIẾT số lượng: "
             + cls.formatList(extra_names, "không có"),
+            "Nguyên liệu người dùng BỎ CHỌN (không dùng trong món): "
+            + cls.formatList(generationInput.excludedIngredients, "không có"),
             "Dụng cụ đang có: "
             + cls.formatList(generationInput.availableTools, "bếp cơ bản"),
             "Nguyên liệu DỊ ỨNG (cấm tuyệt đối): "

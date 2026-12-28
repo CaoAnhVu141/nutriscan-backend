@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 
 class PantryStockItem(BaseModel):
+    id: int | None = None
     name: str
     quantity: Decimal
     unit: str

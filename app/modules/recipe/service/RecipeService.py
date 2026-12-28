@@ -25,7 +25,7 @@ from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
 )
 from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
-from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity
+from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity, normalize_stock_name
 from app.modules.recipe.service.RecipeConsumptionPlanner import plan_recipe_consumption
 from app.modules.user.entity.User import User
 from app.modules.user.enums.RestrictionType import RestrictionType
@@ -63,6 +63,7 @@ class RecipeService:
         today = date.today()
         return [
             PantryStockItem(
+                id=getattr(item, "id", None),
                 name=item.name,
                 quantity=item.quantity,
                 unit=item.unit,
@@ -78,7 +79,23 @@ class RecipeService:
         request: RecipeGenerateRequest,
     ) -> RecipeGenerationInput:
 
-        pantryStock = await self.getPantryStock(user.id)
+        allPantryStock = await self.getPantryStock(user.id)
+        selectedIds = request.selectedIngredientIds
+        if selectedIds is not None:
+            if not selectedIds:
+                raise BadRequestError(RecipeError.EMPTY_SELECTION)
+            validIds = {item.id for item in allPantryStock}
+            if any(itemId not in validIds for itemId in selectedIds):
+                raise BadRequestError(RecipeError.INVALID_INGREDIENT_SELECTION)
+            chosen = set(selectedIds)
+            pantryStock = [item for item in allPantryStock if item.id in chosen]
+        else:
+            pantryStock = allPantryStock
+        selectedNames = {normalize_stock_name(item.name) for item in pantryStock}
+        excludedIngredients = sorted({
+            item.name for item in allPantryStock
+            if normalize_stock_name(item.name) not in selectedNames
+        }, key=str.casefold)
         tools = await self.kitchenToolRepository.findAllByUserId(
             userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
         )
@@ -95,6 +112,7 @@ class RecipeService:
 
         return RecipeGenerationInput(
             availableIngredients=availableIngredients,
+            excludedIngredients=excludedIngredients,
             pantryStock=pantryStock,
             availableTools=[tool.name for tool in tools],
             allergicIngredients=[

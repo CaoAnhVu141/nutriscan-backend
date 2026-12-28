@@ -196,6 +196,38 @@ class RuleEngine:
                 rejectReason=RecipeRejectReason.ALLERGEN,
             )
 
+        excluded_names = {
+            normalize_stock_name(name) for name in generationInput.excludedIngredients
+        }
+        selected_names = {
+            normalize_stock_name(item.name) for item in generationInput.pantryStock
+        }
+
+        def uses_excluded(name: str) -> bool:
+            candidate = normalize_stock_name(name)
+            if candidate in selected_names:
+                return False
+            return any(
+                candidate == excluded
+                or candidate.startswith(excluded + " ")
+                or candidate.endswith(" " + excluded)
+                or excluded.startswith(candidate + " ")
+                or excluded.endswith(" " + candidate)
+                for excluded in excluded_names
+            )
+
+        excluded_used = [
+            name for name in ingredientNames
+            if uses_excluded(name)
+        ]
+        if excluded_used:
+            return RecipeMatchResult(
+                recipe=recipe,
+                matchScore=0,
+                isRejected=True,
+                rejectReason=RecipeRejectReason.UNSELECTED_INGREDIENT,
+            )
+
         # Luật 2 — dụng cụ: thiếu dụng cụ bắt buộc thì không nấu được
         missingTools = [
             tool
