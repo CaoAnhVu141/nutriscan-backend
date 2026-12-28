@@ -11,6 +11,8 @@ from app.modules.recipe.enums.RecipeRejectReason import RecipeRejectReason
 from app.modules.recipe.integration.RecipePromptBuilder import RecipePromptBuilder
 from app.modules.recipe.service.RecipeService import RecipeService
 from app.modules.recipe.service.RuleEngine import RuleEngine
+from app.modules.user.enums.DietStyle import DietStyle
+from app.modules.user.enums.RestrictionType import RestrictionType
 
 
 class FakeIngredientRepository:
@@ -102,3 +104,20 @@ async def test_empty_selection_is_rejected_but_legacy_request_uses_full_pantry()
 
     legacy = await current.buildGenerationInput(USER, RecipeGenerateRequest())
     assert [item.id for item in legacy.pantryStock] == [1]
+
+
+@pytest.mark.asyncio
+async def test_generation_input_reads_diet_allergies_and_favorite_cuisine_from_user():
+    current = service([pantry_item(1, "Đậu phụ", "200")])
+    user = SimpleNamespace(
+        id=7,
+        profile=SimpleNamespace(spiceLevel=None, dietStyle=DietStyle.VEGETARIAN, budgetPerMeal=None),
+        restrictions=[SimpleNamespace(ingredientName="Đậu phộng", restrictionType=RestrictionType.ALLERGIC)],
+        favoriteCuisines=[SimpleNamespace(cuisineName="Nhật Bản")],
+    )
+
+    result = await current.buildGenerationInput(user, RecipeGenerateRequest(selectedIngredientIds=[1]))
+
+    assert result.dietStyle == DietStyle.VEGETARIAN
+    assert result.allergicIngredients == ["Đậu phộng"]
+    assert result.favoriteCuisines == ["Nhật Bản"]

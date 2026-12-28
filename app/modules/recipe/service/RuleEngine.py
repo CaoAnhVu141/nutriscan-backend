@@ -15,6 +15,11 @@ from app.modules.recipe.enums.RecipeRejectReason import RecipeRejectReason
 from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
 )
+from app.modules.recipe.service.RecipeProfileRules import (
+    matches_allergen,
+    matches_favorite_cuisine,
+    violates_diet,
+)
 
 BASE_SCORE = 100
 
@@ -184,16 +189,35 @@ class RuleEngine:
         ingredientNames = [item.name for item in recipe.ingredients]
 
         # Luật 1 — dị ứng: loại thẳng, không thương lượng
-        allergens = cls.findMatches(
-            ingredientNames, generationInput.allergicIngredients
+        allergens = [
+            item.name for item in recipe.ingredients
+            if any(
+                matches_allergen(text, allergen)
+                for text in (item.name, item.note or "")
+                if text
+                for allergen in generationInput.allergicIngredients
+            )
+        ]
+        allergen_in_steps = any(
+            matches_allergen(step.instruction, allergen)
+            for step in recipe.steps
+            for allergen in generationInput.allergicIngredients
         )
-        if allergens:
+        if allergens or allergen_in_steps:
             return RecipeMatchResult(
                 recipe=recipe,
                 matchScore=0,
                 missingIngredients=ingredientNames,
                 isRejected=True,
                 rejectReason=RecipeRejectReason.ALLERGEN,
+            )
+
+        if violates_diet(recipe, generationInput.dietStyle):
+            return RecipeMatchResult(
+                recipe=recipe,
+                matchScore=0,
+                isRejected=True,
+                rejectReason=RecipeRejectReason.DIET_STYLE,
             )
 
         excluded_names = {
@@ -289,9 +313,10 @@ class RuleEngine:
         ]
 
         # Luật 5 — nguyên liệu không thích: chỉ trừ điểm
-        disliked = cls.findMatches(
-            ingredientNames, generationInput.dislikedIngredients
-        )
+        disliked = [
+            name for name in ingredientNames
+            if any(matches_allergen(name, item) for item in generationInput.dislikedIngredients)
+        ]
 
         score = BASE_SCORE
         score -= len(missing) * PENALTY_MISSING_INGREDIENT
@@ -335,7 +360,11 @@ class RuleEngine:
         ]
         return sorted(
             accepted,
-            key=lambda result: (result.matchScore, len(result.expiringIngredientsUsed)),
+            key=lambda result: (
+                result.matchScore,
+                matches_favorite_cuisine(result.recipe, generationInput.favoriteCuisines),
+                len(result.expiringIngredientsUsed),
+            ),
             reverse=True,
         )
 
