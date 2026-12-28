@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP, ROUND_UP
 from typing import Annotated
 
 from fastapi import Depends
@@ -127,12 +128,11 @@ class RecipeService:
         return response
 
     @classmethod
-    def toCurrentRecipeResponse(
+    def withCurrentAvailability(
         cls,
-        recipe: Recipe,
+        response: RecipeResponse,
         pantryStock: list[PantryStockItem],
     ) -> RecipeResponse:
-        response = RecipeResponse.model_validate(recipe)
         availability = [
             check_ingredient_quantity(
                 GeneratedRecipeIngredient(
@@ -145,6 +145,37 @@ class RecipeService:
             for item in response.ingredients
         ]
         return cls.applyAvailability(response, availability)
+
+    @classmethod
+    def toCurrentRecipeResponse(
+        cls,
+        recipe: Recipe,
+        pantryStock: list[PantryStockItem],
+    ) -> RecipeResponse:
+        return cls.withCurrentAvailability(RecipeResponse.model_validate(recipe), pantryStock)
+
+    @classmethod
+    def toScaledRecipeResponse(
+        cls,
+        recipe: Recipe,
+        pantryStock: list[PantryStockItem],
+        servings: int,
+    ) -> RecipeResponse:
+        if not 1 <= servings <= 20:
+            raise BadRequestError(RecipeError.INVALID_SERVINGS)
+        response = RecipeResponse.model_validate(recipe)
+        ratio = Decimal(servings) / Decimal(recipe.servings)
+        response.servings = servings
+        for ingredient in response.ingredients:
+            if ingredient.quantity is not None:
+                ingredient.quantity = (ingredient.quantity * ratio).quantize(
+                    Decimal("0.001"), rounding=ROUND_UP
+                )
+        if response.estimatedCost is not None:
+            response.estimatedCost = (response.estimatedCost * ratio).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        return cls.withCurrentAvailability(response, pantryStock)
 
     @staticmethod
     def toEntity(result: RecipeMatchResult, userId: int) -> Recipe:
@@ -247,6 +278,13 @@ class RecipeService:
         recipe = await self.getRecipeById(recipeId, userId)
         pantryStock = await self.getPantryStock(userId)
         return self.toCurrentRecipeResponse(recipe, pantryStock)
+
+    async def previewRecipeServings(
+        self, recipeId: int, userId: int, servings: int
+    ) -> RecipeResponse:
+        recipe = await self.getRecipeById(recipeId, userId)
+        pantryStock = await self.getPantryStock(userId)
+        return self.toScaledRecipeResponse(recipe, pantryStock, servings)
 
     async def previewCookRecipe(
         self, recipeId: int, userId: int, request: RecipeCookRequest

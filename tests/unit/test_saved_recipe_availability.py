@@ -3,6 +3,9 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
+
+from app.common.exception.base import BadRequestError
 from app.modules.recipe.service.RecipeService import RecipeService
 
 
@@ -102,3 +105,38 @@ def test_list_fetches_pantry_once_for_multiple_recipes():
     assert len(responses) == 2
     assert pantry.calls == 1
     assert all(item.ingredientAvailability[0].missingQuantity == Decimal("100") for item in responses)
+
+
+def test_servings_preview_scales_ingredients_and_rechecks_stock_without_saving():
+    recipe, ingredient = saved_recipe(1)
+    recipe.estimatedCost = Decimal("20000")
+    pantry = FakeIngredientRepository()
+    service = RecipeService(FakeRecipeRepository([recipe]), pantry, None, None, None)
+
+    one_portion = asyncio.run(service.previewRecipeServings(1, 1, 1))
+    three_portions = asyncio.run(service.previewRecipeServings(1, 1, 3))
+
+    assert one_portion.servings == 1
+    assert one_portion.ingredients[0].quantity == Decimal("150.000")
+    assert one_portion.canCook is True
+    assert one_portion.estimatedCost == Decimal("10000.00")
+    assert three_portions.servings == 3
+    assert three_portions.ingredients[0].quantity == Decimal("450.000")
+    assert three_portions.ingredientAvailability[0].missingQuantity == Decimal("250")
+    assert recipe.servings == 2
+    assert ingredient.quantity == Decimal("300")
+    assert recipe.estimatedCost == Decimal("20000")
+
+
+def test_servings_preview_rounds_up_small_quantities():
+    recipe, ingredient = saved_recipe(1)
+    ingredient.quantity = Decimal("0.001")
+    preview = RecipeService.toScaledRecipeResponse(recipe, [], 1)
+    assert preview.ingredients[0].quantity == Decimal("0.001")
+    assert ingredient.quantity == Decimal("0.001")
+
+
+def test_servings_preview_rejects_out_of_range_value():
+    recipe, _ = saved_recipe(1)
+    with pytest.raises(BadRequestError):
+        RecipeService.toScaledRecipeResponse(recipe, [], 0)
