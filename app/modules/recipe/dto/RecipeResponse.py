@@ -51,6 +51,8 @@ class RecipeResponse(BaseModel):
 
     ingredients: list[RecipeIngredientResponse] = Field(default_factory=list)
     steps: list[RecipeStepResponse] = Field(default_factory=list)
+    ingredientAvailability: list[IngredientAvailability] = Field(default_factory=list)
+    canCook: bool = False
 
 
 class RecipeSuggestionResponse(BaseModel):

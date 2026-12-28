@@ -39,25 +39,24 @@ async def generateRecipes(
 ):
     suggestions = await service.generateRecipes(user=currentUser, request=request)
 
-    return ApiResponse.ok(
-        [
-            RecipeSuggestionResponse(
-            recipe=RecipeResponse.model_validate(recipe),
-            matchScore=result.matchScore,
-            missingIngredients=result.missingIngredients,
-            unknownIngredients=result.unknownIngredients,
-            ingredientAvailability=result.ingredientAvailability,
-            canCook=bool(result.ingredientAvailability) and all(
-                item.status == "enough"
-                for item in result.ingredientAvailability
-            ),
-            dislikedUsed=result.dislikedUsed,
-            nutritionCoverage=nutrition.coveragePercent,
+    responses = []
+    for recipe, result, nutrition in suggestions:
+        currentRecipe = service.applyAvailability(
+            RecipeResponse.model_validate(recipe), result.ingredientAvailability
         )
-            for recipe, result, nutrition in suggestions
-        ],
-        RecipeSuccess.RECIPES_GENERATED,
-    )
+        responses.append(
+            RecipeSuggestionResponse(
+                recipe=currentRecipe,
+                matchScore=result.matchScore,
+                missingIngredients=result.missingIngredients,
+                unknownIngredients=result.unknownIngredients,
+                ingredientAvailability=result.ingredientAvailability,
+                canCook=currentRecipe.canCook,
+                dislikedUsed=result.dislikedUsed,
+                nutritionCoverage=nutrition.coveragePercent,
+            )
+        )
+    return ApiResponse.ok(responses, RecipeSuccess.RECIPES_GENERATED)
 
 
 @router.get(
@@ -72,12 +71,10 @@ async def getAllRecipes(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     favoriteOnly: Annotated[bool, Query()] = False,
 ):
-    recipes = await service.getAllRecipes(
+    recipes = await service.getAllRecipeResponses(
         userId=currentUser.id, offset=offset, limit=limit, favoriteOnly=favoriteOnly
     )
-    return ApiResponse.ok(
-        [RecipeResponse.model_validate(item) for item in recipes]
-    )
+    return ApiResponse.ok(recipes)
 
 
 @router.get(
@@ -90,8 +87,8 @@ async def getRecipeById(
     currentUser: CurrentUser,
     service: RecipeServiceDep,
 ):
-    recipe = await service.getRecipeById(recipeId=recipeId, userId=currentUser.id)
-    return ApiResponse.ok(RecipeResponse.model_validate(recipe))
+    recipe = await service.getRecipeResponseById(recipeId=recipeId, userId=currentUser.id)
+    return ApiResponse.ok(recipe)
 
 
 @router.patch(
@@ -105,8 +102,9 @@ async def toggleFavorite(
     service: RecipeServiceDep,
 ):
     recipe = await service.toggleFavorite(recipeId=recipeId, userId=currentUser.id)
+    pantryStock = await service.getPantryStock(currentUser.id)
     return ApiResponse.ok(
-        RecipeResponse.model_validate(recipe),
+        service.toCurrentRecipeResponse(recipe, pantryStock),
         RecipeSuccess.RECIPE_FAVORITE_UPDATED,
     )
 
