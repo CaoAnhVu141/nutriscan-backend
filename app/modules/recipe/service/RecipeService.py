@@ -8,9 +8,11 @@ from app.modules.nutrition.dto.NutritionFacts import RecipeNutrition
 from app.modules.nutrition.service.NutritionService import NutritionServiceDep
 from app.modules.pantry.repository.IngredientRepository import IngredientRepositoryDep
 from app.modules.pantry.repository.KitchenToolRepository import KitchenToolRepositoryDep
-from app.modules.recipe.dto.IngredientAvailability import PantryStockItem
+from app.modules.recipe.dto.GeneratedRecipe import GeneratedRecipeIngredient
+from app.modules.recipe.dto.IngredientAvailability import IngredientAvailability, PantryStockItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
+from app.modules.recipe.dto.RecipeResponse import RecipeResponse
 from app.modules.recipe.entity.Recipe import Recipe
 from app.modules.recipe.entity.RecipeIngredient import RecipeIngredient
 from app.modules.recipe.entity.RecipeStep import RecipeStep
@@ -21,7 +23,7 @@ from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
 )
 from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
-from app.modules.recipe.service.RuleEngine import RuleEngine
+from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity
 from app.modules.user.entity.User import User
 from app.modules.user.enums.RestrictionType import RestrictionType
 
@@ -43,29 +45,20 @@ class RecipeService:
         self.recipeClient = recipeClient
         self.nutritionService = nutritionService
 
-    async def buildGenerationInput(
-        self,
-        user: User,
-        request: RecipeGenerateRequest,
-    ) -> RecipeGenerationInput:
-
+    async def getPantryStock(self, userId: int) -> list[PantryStockItem]:
         ingredients = []
         offset = 0
         while True:
             page = await self.ingredientRepository.findAllByUserId(
-                userId=user.id, offset=offset, limit=PANTRY_FETCH_LIMIT
+                userId=userId, offset=offset, limit=PANTRY_FETCH_LIMIT
             )
             ingredients.extend(page)
             if len(page) < PANTRY_FETCH_LIMIT:
                 break
             offset += PANTRY_FETCH_LIMIT
 
-        tools = await self.kitchenToolRepository.findAllByUserId(
-            userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
-        )
-
         today = date.today()
-        pantryStock = [
+        return [
             PantryStockItem(
                 name=item.name,
                 quantity=item.quantity,
@@ -74,6 +67,17 @@ class RecipeService:
             for item in ingredients
             if item.expiryDate >= today and item.quantity > 0
         ]
+
+    async def buildGenerationInput(
+        self,
+        user: User,
+        request: RecipeGenerateRequest,
+    ) -> RecipeGenerationInput:
+
+        pantryStock = await self.getPantryStock(user.id)
+        tools = await self.kitchenToolRepository.findAllByUserId(
+            userId=user.id, offset=0, limit=PANTRY_FETCH_LIMIT
+        )
 
         availableIngredients = [item.name for item in pantryStock]
         availableIngredients.extend(
@@ -106,6 +110,39 @@ class RecipeService:
             servings=request.servings,
             recipeCount=request.recipeCount,
         )
+
+    @staticmethod
+    def applyAvailability(
+        response: RecipeResponse,
+        availability: list[IngredientAvailability],
+    ) -> RecipeResponse:
+        response.ingredientAvailability = availability
+        response.canCook = bool(availability) and all(
+            item.status == "enough" for item in availability
+        )
+        for ingredient, item in zip(response.ingredients, availability):
+            ingredient.isAvailable = item.status == "enough"
+        return response
+
+    @classmethod
+    def toCurrentRecipeResponse(
+        cls,
+        recipe: Recipe,
+        pantryStock: list[PantryStockItem],
+    ) -> RecipeResponse:
+        response = RecipeResponse.model_validate(recipe)
+        availability = [
+            check_ingredient_quantity(
+                GeneratedRecipeIngredient(
+                    name=item.name,
+                    quantity=item.quantity,
+                    unit=item.unit,
+                ),
+                pantryStock,
+            )
+            for item in response.ingredients
+        ]
+        return cls.applyAvailability(response, availability)
 
     @staticmethod
     def toEntity(result: RecipeMatchResult, userId: int) -> Recipe:
@@ -185,6 +222,17 @@ class RecipeService:
             userId=userId, offset=offset, limit=limit, favoriteOnly=favoriteOnly
         )
 
+    async def getAllRecipeResponses(
+        self,
+        userId: int,
+        offset: int = 0,
+        limit: int = 20,
+        favoriteOnly: bool = False,
+    ) -> list[RecipeResponse]:
+        recipes = await self.getAllRecipes(userId, offset, limit, favoriteOnly)
+        pantryStock = await self.getPantryStock(userId)
+        return [self.toCurrentRecipeResponse(recipe, pantryStock) for recipe in recipes]
+
     async def getRecipeById(self, recipeId: int, userId: int) -> Recipe:
         recipe = await self.recipeRepository.findByIdAndUserId(
             recipeId=recipeId, userId=userId
@@ -192,6 +240,11 @@ class RecipeService:
         if recipe is None:
             raise NotFoundError(RecipeError.RECIPE_NOT_FOUND)
         return recipe
+
+    async def getRecipeResponseById(self, recipeId: int, userId: int) -> RecipeResponse:
+        recipe = await self.getRecipeById(recipeId, userId)
+        pantryStock = await self.getPantryStock(userId)
+        return self.toCurrentRecipeResponse(recipe, pantryStock)
 
     async def toggleFavorite(self, recipeId: int, userId: int) -> Recipe:
         recipe = await self.getRecipeById(recipeId=recipeId, userId=userId)
