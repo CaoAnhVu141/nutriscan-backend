@@ -14,6 +14,7 @@ class RecipeMatchResult(BaseModel):
     availableIngredients: list[str] = Field(default_factory=list)
     missingIngredients: list[str] = Field(default_factory=list)
     unknownIngredients: list[str] = Field(default_factory=list)
+    expiringIngredientsUsed: list[str] = Field(default_factory=list)
     ingredientAvailability: list[IngredientAvailability] = Field(default_factory=list)
     missingTools: list[str] = Field(default_factory=list)
     dislikedUsed: list[str] = Field(default_factory=list)

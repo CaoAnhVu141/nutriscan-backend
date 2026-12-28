@@ -65,6 +65,7 @@ class RecipeSuggestionResponse(BaseModel):
         default_factory=list
     )
     unknownIngredients: list[str] = Field(default_factory=list)
+    expiringIngredientsUsed: list[str] = Field(default_factory=list)
     canCook: bool = False
 
     # Tính được dinh dưỡng cho bao nhiêu phần trăm số nguyên liệu.

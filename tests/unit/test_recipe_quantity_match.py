@@ -1,4 +1,5 @@
 from decimal import Decimal
+from datetime import date, timedelta
 
 from app.modules.recipe.dto.GeneratedRecipe import (
     GeneratedRecipe,
@@ -7,6 +8,7 @@ from app.modules.recipe.dto.GeneratedRecipe import (
 )
 from app.modules.recipe.dto.IngredientAvailability import PantryStockItem
 from app.modules.recipe.integration.RecipeGenerationInput import RecipeGenerationInput
+from app.modules.recipe.integration.RecipePromptBuilder import RecipePromptBuilder
 from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity
 
 
@@ -88,3 +90,43 @@ def test_evaluate_recipe_keeps_unknown_separate_from_missing():
     assert result.missingIngredients == []
     assert result.unknownIngredients == ["Cà chua"]
     assert result.matchScore == 94
+
+
+def test_expiring_stock_is_in_prompt_and_wins_equal_score():
+    expiring = PantryStockItem(
+        name="Cà chua", quantity="300", unit="g",
+        expiryDate=date.today() + timedelta(days=1),
+    )
+    fresh = PantryStockItem(
+        name="Cà rốt", quantity="300", unit="g",
+        expiryDate=date.today() + timedelta(days=10),
+    )
+    generation_input = RecipeGenerationInput(pantryStock=[expiring, fresh])
+    recipes = [
+        GeneratedRecipe(title="Cà rốt xào", ingredients=[required("Cà rốt", "100", "g")], steps=[GeneratedRecipeStep(stepNumber=1, instruction="Xào")]),
+        GeneratedRecipe(title="Cà chua xào", ingredients=[required("Cà chua", "100", "g")], steps=[GeneratedRecipeStep(stepNumber=1, instruction="Xào")]),
+    ]
+
+    prompt = RecipePromptBuilder.buildUserPrompt(generation_input)
+    results = RuleEngine.filterRecipes(recipes, generation_input)
+
+    assert "Ưu tiên dùng trước" in prompt
+    assert expiring.expiryDate.isoformat() in prompt
+    assert results[0].recipe.title == "Cà chua xào"
+    assert results[0].expiringIngredientsUsed == ["Cà chua"]
+
+
+def test_expiring_preference_does_not_beat_better_quantity_match():
+    generation_input = RecipeGenerationInput(pantryStock=[
+        PantryStockItem(name="Cà chua", quantity="50", unit="g", expiryDate=date.today()),
+        PantryStockItem(name="Cà rốt", quantity="300", unit="g", expiryDate=date.today() + timedelta(days=10)),
+    ])
+    recipes = [
+        GeneratedRecipe(title="Thiếu cà chua", ingredients=[required("Cà chua", "100", "g")], steps=[GeneratedRecipeStep(stepNumber=1, instruction="Xào")]),
+        GeneratedRecipe(title="Đủ cà rốt", ingredients=[required("Cà rốt", "100", "g")], steps=[GeneratedRecipeStep(stepNumber=1, instruction="Xào")]),
+    ]
+
+    results = RuleEngine.filterRecipes(recipes, generation_input)
+
+    assert results[0].recipe.title == "Đủ cà rốt"
+    assert results[1].expiringIngredientsUsed == []

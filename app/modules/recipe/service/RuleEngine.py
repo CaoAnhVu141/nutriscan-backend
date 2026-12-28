@@ -1,4 +1,5 @@
 import unicodedata
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -195,6 +196,38 @@ class RuleEngine:
                 rejectReason=RecipeRejectReason.ALLERGEN,
             )
 
+        excluded_names = {
+            normalize_stock_name(name) for name in generationInput.excludedIngredients
+        }
+        selected_names = {
+            normalize_stock_name(item.name) for item in generationInput.pantryStock
+        }
+
+        def uses_excluded(name: str) -> bool:
+            candidate = normalize_stock_name(name)
+            if candidate in selected_names:
+                return False
+            return any(
+                candidate == excluded
+                or candidate.startswith(excluded + " ")
+                or candidate.endswith(" " + excluded)
+                or excluded.startswith(candidate + " ")
+                or excluded.endswith(" " + candidate)
+                for excluded in excluded_names
+            )
+
+        excluded_used = [
+            name for name in ingredientNames
+            if uses_excluded(name)
+        ]
+        if excluded_used:
+            return RecipeMatchResult(
+                recipe=recipe,
+                matchScore=0,
+                isRejected=True,
+                rejectReason=RecipeRejectReason.UNSELECTED_INGREDIENT,
+            )
+
         # Luật 2 — dụng cụ: thiếu dụng cụ bắt buộc thì không nấu được
         missingTools = [
             tool
@@ -242,6 +275,18 @@ class RuleEngine:
             if item.status in ("missing", "insufficient")
         ]
         unknown = [item.name for item in availability if item.status == "unknown"]
+        today = date.today()
+        deadline = today + timedelta(days=3)
+        expiring_names = {
+            normalize_stock_name(item.name)
+            for item in generationInput.pantryStock
+            if item.expiryDate is not None and today <= item.expiryDate <= deadline
+        }
+        expiring_used = [
+            item.name for item, checked in zip(recipe.ingredients, availability)
+            if checked.status == "enough"
+            and normalize_stock_name(item.name) in expiring_names
+        ]
 
         # Luật 5 — nguyên liệu không thích: chỉ trừ điểm
         disliked = cls.findMatches(
@@ -261,6 +306,7 @@ class RuleEngine:
             availableIngredients=available,
             missingIngredients=missing,
             unknownIngredients=unknown,
+            expiringIngredientsUsed=expiring_used,
             ingredientAvailability=availability,
             dislikedUsed=disliked,
             isRejected=False,
@@ -287,7 +333,11 @@ class RuleEngine:
             for result in cls.evaluateAll(recipes, generationInput)
             if not result.isRejected
         ]
-        return sorted(accepted, key=lambda result: result.matchScore, reverse=True)
+        return sorted(
+            accepted,
+            key=lambda result: (result.matchScore, len(result.expiringIngredientsUsed)),
+            reverse=True,
+        )
 
 
 RuleEngineDep = Annotated[RuleEngine, Depends(RuleEngine)]

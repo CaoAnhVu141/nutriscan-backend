@@ -8,6 +8,7 @@ from app.modules.recipe.dto.IngredientAvailability import PantryStockItem
 class RecipeGenerationInput(BaseModel):
 
     availableIngredients: list[str] = Field(default_factory=list)
+    excludedIngredients: list[str] = Field(default_factory=list)
     availableTools: list[str] = Field(default_factory=list)
 
     # Dị ứng: cấm tuyệt đối. Không thích: hạn chế, vẫn chấp nhận nếu bí.
