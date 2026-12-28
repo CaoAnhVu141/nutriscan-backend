@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 
 from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
@@ -27,6 +28,8 @@ Quy tắc bắt buộc:
     số lượng tồn kho. Hệ thống sẽ tính phần còn thiếu sau đó.
 11. Các nguyên liệu nhập thêm nhưng chưa khai báo số lượng không được
     mặc định là đủ cho công thức.
+12. Khi phù hợp với các quy tắc trên, ưu tiên dùng nguyên liệu còn hạn
+    nhưng sẽ hết hạn trong 3 ngày tới. Không dùng nguyên liệu đã hết hạn.
 """
 
 JSON_SCHEMA_HINT = """\
@@ -64,9 +67,18 @@ class RecipePromptBuilder:
 
     @classmethod
     def buildUserPrompt(cls, generationInput: RecipeGenerationInput) -> str:
+        today = date.today()
+        deadline = today + timedelta(days=3)
         stock_lines = [
             f"- {item.name}: {format(item.quantity, 'f')} {item.unit}"
+            + (f" (hạn {item.expiryDate.isoformat()})" if item.expiryDate else "")
             for item in generationInput.pantryStock
+        ]
+        expiring_lines = [
+            f"- {item.name}: {format(item.quantity, 'f')} {item.unit}, "
+            f"hạn {item.expiryDate.isoformat()}"
+            for item in generationInput.pantryStock
+            if item.expiryDate is not None and today <= item.expiryDate <= deadline
         ]
 
         stock_names = {
@@ -85,6 +97,9 @@ class RecipePromptBuilder:
             "Các lô nguyên liệu CÒN HẠN trong tủ "
             "(tên: số lượng thực có + đơn vị):",
             *(stock_lines or ["- Không có"]),
+            "",
+            "Ưu tiên dùng trước các lô sắp hết hạn sau khi xét đủ lượng, dị ứng và dụng cụ:",
+            *(expiring_lines or ["- Không có"]),
             "",
             "Nếu nhiều lô cùng nguyên liệu và cùng đơn vị hoặc đơn vị "
             "quy đổi được, có thể cộng số lượng. Không tự quy đổi "

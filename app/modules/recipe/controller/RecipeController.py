@@ -51,6 +51,7 @@ async def generateRecipes(
                 matchScore=result.matchScore,
                 missingIngredients=result.missingIngredients,
                 unknownIngredients=result.unknownIngredients,
+                expiringIngredientsUsed=result.expiringIngredientsUsed,
                 ingredientAvailability=result.ingredientAvailability,
                 canCook=currentRecipe.canCook,
                 dislikedUsed=result.dislikedUsed,

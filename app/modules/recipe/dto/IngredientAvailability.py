@@ -1,4 +1,5 @@
 from decimal import Decimal
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel
@@ -8,6 +9,7 @@ class PantryStockItem(BaseModel):
     name: str
     quantity: Decimal
     unit: str
+    expiryDate: date | None = None
 
 
 class IngredientAvailability(BaseModel):

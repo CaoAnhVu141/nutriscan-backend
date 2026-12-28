@@ -1,4 +1,5 @@
 import unicodedata
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -242,6 +243,18 @@ class RuleEngine:
             if item.status in ("missing", "insufficient")
         ]
         unknown = [item.name for item in availability if item.status == "unknown"]
+        today = date.today()
+        deadline = today + timedelta(days=3)
+        expiring_names = {
+            normalize_stock_name(item.name)
+            for item in generationInput.pantryStock
+            if item.expiryDate is not None and today <= item.expiryDate <= deadline
+        }
+        expiring_used = [
+            item.name for item, checked in zip(recipe.ingredients, availability)
+            if checked.status == "enough"
+            and normalize_stock_name(item.name) in expiring_names
+        ]
 
         # Luật 5 — nguyên liệu không thích: chỉ trừ điểm
         disliked = cls.findMatches(
@@ -261,6 +274,7 @@ class RuleEngine:
             availableIngredients=available,
             missingIngredients=missing,
             unknownIngredients=unknown,
+            expiringIngredientsUsed=expiring_used,
             ingredientAvailability=availability,
             dislikedUsed=disliked,
             isRejected=False,
@@ -287,7 +301,11 @@ class RuleEngine:
             for result in cls.evaluateAll(recipes, generationInput)
             if not result.isRejected
         ]
-        return sorted(accepted, key=lambda result: result.matchScore, reverse=True)
+        return sorted(
+            accepted,
+            key=lambda result: (result.matchScore, len(result.expiringIngredientsUsed)),
+            reverse=True,
+        )
 
 
 RuleEngineDep = Annotated[RuleEngine, Depends(RuleEngine)]

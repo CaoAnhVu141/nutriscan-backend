@@ -66,6 +66,7 @@ class RecipeService:
                 name=item.name,
                 quantity=item.quantity,
                 unit=item.unit,
+                expiryDate=item.expiryDate,
             )
             for item in ingredients
             if item.expiryDate >= today and item.quantity > 0
