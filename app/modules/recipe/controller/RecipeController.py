@@ -7,6 +7,7 @@ from app.modules.auth.dependency.CurrentUser import CurrentUser
 from app.modules.recipe.dto.RecipeCatalog import RECIPE_CATALOG
 from app.modules.recipe.dto.RecipeCatalogResponse import RecipeCatalogItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
+from app.modules.recipe.dto.RecipeCook import RecipeCookRequest, RecipeCookPreviewResponse, RecipeCookResponse
 from app.modules.recipe.dto.RecipeResponse import (
     RecipeResponse,
     RecipeSuggestionResponse,
@@ -89,6 +90,35 @@ async def getRecipeById(
 ):
     recipe = await service.getRecipeResponseById(recipeId=recipeId, userId=currentUser.id)
     return ApiResponse.ok(recipe)
+
+
+@router.post(
+    "/{recipeId}/cook/preview",
+    response_model=ApiResponse[RecipeCookPreviewResponse],
+    summary="Xem trước số lượng và lô nguyên liệu sẽ trừ",
+)
+async def previewCookRecipe(
+    recipeId: int,
+    request: RecipeCookRequest,
+    currentUser: CurrentUser,
+    service: RecipeServiceDep,
+):
+    return ApiResponse.ok(await service.previewCookRecipe(recipeId, currentUser.id, request))
+
+
+@router.post(
+    "/{recipeId}/cook",
+    response_model=ApiResponse[RecipeCookResponse],
+    summary="Xác nhận đã nấu và trừ nguyên liệu trong tủ",
+)
+async def cookRecipe(
+    recipeId: int,
+    request: RecipeCookRequest,
+    currentUser: CurrentUser,
+    service: RecipeServiceDep,
+):
+    result = await service.cookRecipe(recipeId, currentUser.id, request)
+    return ApiResponse.ok(result, RecipeSuccess.RECIPE_COOKED)
 
 
 @router.patch(
