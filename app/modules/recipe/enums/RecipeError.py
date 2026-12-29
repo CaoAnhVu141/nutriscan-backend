@@ -12,3 +12,5 @@ class RecipeError(MessageCode):
     INVALID_COOK_INGREDIENT = "Nguyên liệu cần trừ không thuộc công thức này"
     INSUFFICIENT_PANTRY_STOCK = "Tủ không còn đủ nguyên liệu đã chọn, hãy kiểm tra lại số lượng"
     INVALID_SERVINGS = "Số khẩu phần phải từ 1 đến 20"
+    INVALID_COOKING_STEP = "Bước nấu không thuộc công thức này"
+    INVALID_COOKING_QUESTION = "Hãy nhập câu hỏi về bước đang nấu"
