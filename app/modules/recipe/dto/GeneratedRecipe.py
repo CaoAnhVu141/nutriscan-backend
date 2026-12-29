@@ -13,11 +13,19 @@ class GeneratedRecipeIngredient(BaseModel):
     note: str | None = Field(default=None, max_length=255)
 
 
+class StepIngredientUse(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    quantity: Decimal = Field(gt=0)
+    unit: str = Field(min_length=1, max_length=50)
+
+
 class GeneratedRecipeStep(BaseModel):
 
     stepNumber: int = Field(ge=1)
     instruction: str = Field(min_length=1)
     durationMinutes: int | None = Field(default=None, ge=0)
+    ingredientUses: list[StepIngredientUse] = Field(default_factory=list)
+    completionCue: str | None = Field(default=None, max_length=500)
 
 
 class GeneratedRecipe(BaseModel):

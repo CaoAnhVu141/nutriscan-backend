@@ -4,6 +4,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Integer,
+    JSON,
     Text,
     UniqueConstraint,
 )
@@ -39,6 +40,14 @@ class RecipeStep(Base):
 
     durationMinutes: Mapped[int | None] = mapped_column(
         "duration_minutes", Integer, nullable=True
+    )
+
+    ingredientUses: Mapped[list[dict]] = mapped_column(
+        "ingredient_uses", JSON, nullable=False, default=list
+    )
+
+    completionCue: Mapped[str | None] = mapped_column(
+        "completion_cue", Text, nullable=True
     )
 
     recipe: Mapped["Recipe"] = relationship(back_populates="steps")

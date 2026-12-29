@@ -4,9 +4,13 @@ from datetime import date, timedelta
 from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
 )
+from app.modules.recipe.service.RecipeProfileRules import cuisine_key
+from app.modules.user.enums.DietStyle import DietStyle
 
 SYSTEM_PROMPT = """\
-Bạn là đầu bếp người Việt, chuyên gợi ý món ăn gia đình từ nguyên liệu sẵn có.
+Bạn là trợ lý nấu ăn cho người dùng tại Việt Nam, gợi ý món từ nguyên liệu sẵn có.
+Có thể gợi ý món thuộc mọi nền ẩm thực người dùng yêu thích, không mặc định
+món Việt khi hồ sơ ưu tiên ẩm thực khác.
 
 Quy tắc bắt buộc:
 1. CHỈ trả về JSON hợp lệ, không kèm giải thích, không bọc trong markdown.
@@ -33,6 +37,18 @@ Quy tắc bắt buộc:
 13. KHÔNG dùng nguyên liệu trong danh sách người dùng đã bỏ chọn, dù nó
     vẫn còn trong tủ. Có thể gợi ý mua nguyên liệu mới không nằm trong
     danh sách bỏ chọn.
+14. Chế độ ăn là ràng buộc bắt buộc. Ăn chay không dùng thịt, cá, hải sản,
+    nước mắm hay nước dùng từ động vật; thuần chay còn không dùng trứng,
+    sữa, mật ong và các sản phẩm động vật khác. Ghi rõ nguồn gốc nước dùng,
+    gia vị; liệt kê tất cả nguyên liệu kể cả nước sốt và gia vị trong JSON.
+15. Ưu tiên ẩm thực yêu thích nếu vẫn đáp ứng chế độ ăn, dị ứng và nguyên liệu.
+    Trường cuisine phải phản ánh đúng ẩm thực của món, không sao chép giá trị ví dụ.
+16. Mỗi bước nấu phải có durationMinutes, completionCue và ingredientUses.
+    completionCue là dấu hiệu cụ thể để nhận biết bước đã hoàn tất, không chỉ
+    viết "đã xong". Không khẳng định món chín an toàn chỉ dựa vào màu sắc.
+    ingredientUses ghi đúng tên, số lượng và đơn vị từ mảng ingredients;
+    tổng lượng của từng nguyên liệu qua các bước phải bằng lượng toàn món.
+    Bước không thêm nguyên liệu có ingredientUses là [].
 """
 
 JSON_SCHEMA_HINT = """\
@@ -54,12 +70,25 @@ Trả về đúng cấu trúc sau:
         {"name": "Thịt bò", "quantity": 300, "unit": "g", "note": "thái mỏng"}
       ],
       "steps": [
-        {"stepNumber": 1, "instruction": "Ướp thịt 10 phút", "durationMinutes": 10}
+        {
+          "stepNumber": 1,
+          "instruction": "Ướp thịt 10 phút",
+          "durationMinutes": 10,
+          "ingredientUses": [{"name": "Thịt bò", "quantity": 300, "unit": "g"}],
+          "completionCue": "Gia vị bám đều lên miếng thịt"
+        }
       ]
     }
   ]
 }
 """
+
+DIET_GUIDANCE = {
+    DietStyle.NORMAL: "Ăn bình thường; vẫn phải tuân thủ dị ứng và món không thích.",
+    DietStyle.VEGETARIAN: "Ăn chay: không thịt, cá, hải sản, nước mắm, dầu hào hoặc nước dùng động vật; có thể dùng trứng và sữa.",
+    DietStyle.VEGAN: "Thuần chay: không dùng bất kỳ nguyên liệu động vật nào, kể cả trứng, sữa, bơ sữa, mật ong, nước mắm và gelatin.",
+    DietStyle.KETO: "Keto: ưu tiên lượng tinh bột thấp; ghi định lượng rõ để hệ thống đánh giá.",
+}
 
 class RecipePromptBuilder:
     """Dựng prompt gửi cho LLM từ RecipeGenerationInput."""
@@ -127,7 +156,7 @@ class RecipePromptBuilder:
             )
 
         if generationInput.dietStyle is not None:
-            lines.append(f"Chế độ ăn: {generationInput.dietStyle.value}")
+            lines.append(f"Chế độ ăn BẮT BUỘC: {DIET_GUIDANCE[generationInput.dietStyle]}")
 
         if generationInput.budgetPerMeal is not None:
             lines.append(
@@ -135,7 +164,14 @@ class RecipePromptBuilder:
                 f"{int(generationInput.budgetPerMeal):,} VND".replace(",", ".")
             )
 
-        lines.extend(["", JSON_SCHEMA_HINT])
+        example_cuisine = (
+            cuisine_key(generationInput.favoriteCuisines[0])
+            if generationInput.favoriteCuisines else "vietnamese"
+        )
+        schema_hint = JSON_SCHEMA_HINT.replace(
+            '"cuisine": "vietnamese"', f'"cuisine": "{example_cuisine}"'
+        )
+        lines.extend(["", schema_hint])
         return "\n".join(lines)
 
     @classmethod

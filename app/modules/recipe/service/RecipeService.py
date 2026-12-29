@@ -27,6 +27,7 @@ from app.modules.recipe.integration.RecipeGenerationInput import (
 from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
 from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity, normalize_stock_name
 from app.modules.recipe.service.RecipeConsumptionPlanner import plan_recipe_consumption
+from app.modules.recipe.service.RecipeStepGuidance import validated_step_uses
 from app.modules.user.entity.User import User
 from app.modules.user.enums.RestrictionType import RestrictionType
 
@@ -190,6 +191,11 @@ class RecipeService:
                 ingredient.quantity = (ingredient.quantity * ratio).quantize(
                     Decimal("0.001"), rounding=ROUND_UP
                 )
+        for step in response.steps:
+            for item in step.ingredientUses:
+                item.quantity = (item.quantity * ratio).quantize(
+                    Decimal("0.001"), rounding=ROUND_UP
+                )
         if response.estimatedCost is not None:
             response.estimatedCost = (response.estimatedCost * ratio).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -201,6 +207,7 @@ class RecipeService:
 
         generated = result.recipe
         availableSet = set(result.availableIngredients)
+        step_uses = validated_step_uses(generated)
 
         recipe = Recipe(
             userId=userId,
@@ -232,8 +239,10 @@ class RecipeService:
                 stepNumber=step.stepNumber,
                 instruction=step.instruction,
                 durationMinutes=step.durationMinutes,
+                ingredientUses=step_uses[index],
+                completionCue=step.completionCue,
             )
-            for step in generated.steps
+            for index, step in enumerate(generated.steps)
         ]
 
         return recipe

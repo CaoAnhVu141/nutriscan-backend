@@ -8,12 +8,14 @@ from app.modules.recipe.dto.RecipeCatalog import RECIPE_CATALOG
 from app.modules.recipe.dto.RecipeCatalogResponse import RecipeCatalogItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeCook import RecipeCookRequest, RecipeCookPreviewResponse, RecipeCookResponse
+from app.modules.recipe.dto.RecipeCookingQuestion import RecipeCookingAnswer, RecipeCookingQuestion
 from app.modules.recipe.dto.RecipeResponse import (
     RecipeResponse,
     RecipeSuggestionResponse,
 )
 from app.modules.recipe.enums.RecipeSuccess import RecipeSuccess
 from app.modules.recipe.service.RecipeService import RecipeServiceDep
+from app.modules.recipe.service.RecipeCookingAssistant import RecipeCookingAssistantDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -106,6 +108,20 @@ async def previewRecipeServings(
 ):
     recipe = await service.previewRecipeServings(recipeId, currentUser.id, servings)
     return ApiResponse.ok(recipe)
+
+
+@router.post(
+    "/{recipeId}/ask",
+    response_model=ApiResponse[RecipeCookingAnswer],
+    summary="Hỏi AI về bước đang nấu",
+)
+async def askCookingAssistant(
+    recipeId: int,
+    request: RecipeCookingQuestion,
+    currentUser: CurrentUser,
+    assistant: RecipeCookingAssistantDep,
+):
+    return ApiResponse.ok(await assistant.answer(recipeId, currentUser, request))
 
 
 @router.post(

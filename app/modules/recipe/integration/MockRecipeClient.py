@@ -7,6 +7,7 @@ from app.modules.recipe.dto.GeneratedRecipe import (
     GeneratedRecipe,
     GeneratedRecipeIngredient,
     GeneratedRecipeStep,
+    StepIngredientUse,
 )
 from app.modules.recipe.enums.RecipeDifficulty import RecipeDifficulty
 from app.modules.recipe.integration.RecipeGenerationInput import (
@@ -29,6 +30,11 @@ MOCK_TEMPLATES: list[dict] = [
             ("Phi thơm hành, cho nguyên liệu chính vào xào chín.", 7),
             ("Cho cơm vào đảo đều, nêm nếm vừa ăn rồi tắt bếp.", 5),
         ],
+        "completionCues": [
+            "Nguyên liệu đã được rửa sạch và cắt đều.",
+            "Hành dậy mùi, nguyên liệu được đảo đều trong chảo.",
+            "Cơm tơi và nóng đều, không còn vón cục.",
+        ],
     },
     {
         "title": "Canh rau củ thanh mát",
@@ -45,6 +51,11 @@ MOCK_TEMPLATES: list[dict] = [
             ("Đun sôi nước, cho nguyên liệu lâu chín vào trước.", 12),
             ("Nêm muối, hạt nêm, rắc hành lá rồi tắt bếp.", 3),
         ],
+        "completionCues": [
+            "Rau củ được rửa sạch và cắt thành miếng vừa ăn.",
+            "Nước sôi đều và rau củ đã mềm theo ý muốn.",
+            "Gia vị hoà đều trong nước canh.",
+        ],
     },
     {
         "title": "Món xào tổng hợp",
@@ -60,6 +71,11 @@ MOCK_TEMPLATES: list[dict] = [
             ("Ướp nguyên liệu chính với gia vị khoảng 10 phút.", 10),
             ("Phi thơm tỏi, xào nguyên liệu chính trên lửa lớn.", 8),
             ("Cho phần rau vào đảo nhanh, nêm lại rồi dọn ra đĩa.", 7),
+        ],
+        "completionCues": [
+            "Nguyên liệu đã được sơ chế, cắt thành miếng đều nhau.",
+            "Tỏi dậy mùi và nguyên liệu được đảo đều.",
+            "Rau vừa mềm, món được nêm nếm xong.",
         ],
     },
 ]
@@ -89,11 +105,19 @@ class MockRecipeClient:
         ]
 
         recipes: list[GeneratedRecipe] = []
+        stock_by_name = {
+            item.name.strip().casefold(): item
+            for item in generationInput.pantryStock
+        }
 
         for template in MOCK_TEMPLATES[: generationInput.recipeCount]:
 
             ingredients = [
-                GeneratedRecipeIngredient(name=name, quantity=None, unit=None)
+                GeneratedRecipeIngredient(
+                    name=name,
+                    quantity=stock_by_name[name.strip().casefold()].quantity if name.strip().casefold() in stock_by_name else None,
+                    unit=stock_by_name[name.strip().casefold()].unit if name.strip().casefold() in stock_by_name else None,
+                )
                 for name in usableIngredients[:4]
             ]
 
@@ -119,6 +143,11 @@ class MockRecipeClient:
                             stepNumber=index,
                             instruction=instruction,
                             durationMinutes=duration,
+                            ingredientUses=[
+                                StepIngredientUse(name=item.name, quantity=item.quantity, unit=item.unit)
+                                for item in ingredients if index == 1 and item.quantity is not None and item.unit
+                            ],
+                            completionCue=template["completionCues"][index - 1],
                         )
                         for index, (instruction, duration) in enumerate(
                             template["steps"], start=1
