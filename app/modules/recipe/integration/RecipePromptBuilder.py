@@ -43,6 +43,12 @@ Quy tắc bắt buộc:
     gia vị; liệt kê tất cả nguyên liệu kể cả nước sốt và gia vị trong JSON.
 15. Ưu tiên ẩm thực yêu thích nếu vẫn đáp ứng chế độ ăn, dị ứng và nguyên liệu.
     Trường cuisine phải phản ánh đúng ẩm thực của món, không sao chép giá trị ví dụ.
+16. Mỗi bước nấu phải có durationMinutes, completionCue và ingredientUses.
+    completionCue là dấu hiệu cụ thể để nhận biết bước đã hoàn tất, không chỉ
+    viết "đã xong". Không khẳng định món chín an toàn chỉ dựa vào màu sắc.
+    ingredientUses ghi đúng tên, số lượng và đơn vị từ mảng ingredients;
+    tổng lượng của từng nguyên liệu qua các bước phải bằng lượng toàn món.
+    Bước không thêm nguyên liệu có ingredientUses là [].
 """
 
 JSON_SCHEMA_HINT = """\
@@ -64,7 +70,13 @@ Trả về đúng cấu trúc sau:
         {"name": "Thịt bò", "quantity": 300, "unit": "g", "note": "thái mỏng"}
       ],
       "steps": [
-        {"stepNumber": 1, "instruction": "Ướp thịt 10 phút", "durationMinutes": 10}
+        {
+          "stepNumber": 1,
+          "instruction": "Ướp thịt 10 phút",
+          "durationMinutes": 10,
+          "ingredientUses": [{"name": "Thịt bò", "quantity": 300, "unit": "g"}],
+          "completionCue": "Gia vị bám đều lên miếng thịt"
+        }
       ]
     }
   ]

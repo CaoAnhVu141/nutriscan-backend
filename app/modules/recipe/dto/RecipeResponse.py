@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 from app.modules.recipe.dto.IngredientAvailability import IngredientAvailability
+from app.modules.recipe.dto.GeneratedRecipe import StepIngredientUse
 from app.modules.recipe.enums.RecipeDifficulty import RecipeDifficulty
 from app.modules.recipe.enums.RecipeSource import RecipeSource
 
@@ -25,6 +26,8 @@ class RecipeStepResponse(BaseModel):
     stepNumber: int
     instruction: str
     durationMinutes: int | None
+    ingredientUses: list[StepIngredientUse] = Field(default_factory=list)
+    completionCue: str | None = None
 
 
 class RecipeResponse(BaseModel):
