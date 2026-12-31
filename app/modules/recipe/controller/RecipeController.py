@@ -10,6 +10,7 @@ from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeCook import RecipeCookRequest, RecipeCookPreviewResponse, RecipeCookResponse
 from app.modules.recipe.dto.RecipeCookingQuestion import RecipeCookingAnswer, RecipeCookingQuestion
 from app.modules.recipe.dto.RecipeFeedback import RecipeFeedbackRequest, RecipeFeedbackResponse, MyRecipeFeedbackResponse
+from app.modules.recipe.dto.RecipeAdjustment import RecipeAdjustmentRequest, RecipeAdjustmentResponse
 from app.modules.recipe.dto.RecipeResponse import (
     RecipeResponse,
     RecipeSuggestionResponse,
@@ -18,6 +19,7 @@ from app.modules.recipe.enums.RecipeSuccess import RecipeSuccess
 from app.modules.recipe.service.RecipeService import RecipeServiceDep
 from app.modules.recipe.service.RecipeCookingAssistant import RecipeCookingAssistantDep
 from app.modules.recipe.service.RecipeFeedbackService import RecipeFeedbackServiceDep
+from app.modules.recipe.service.RecipeAdjustmentService import RecipeAdjustmentServiceDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -153,6 +155,20 @@ async def askCookingAssistant(
     assistant: RecipeCookingAssistantDep,
 ):
     return ApiResponse.ok(await assistant.answer(recipeId, currentUser, request))
+
+
+@router.post(
+    "/{recipeId}/adjust-preview",
+    response_model=ApiResponse[RecipeAdjustmentResponse],
+    summary="Tạo bản xem trước công thức theo tình huống",
+)
+async def adjustRecipePreview(
+    recipeId: int,
+    request: RecipeAdjustmentRequest,
+    currentUser: CurrentUser,
+    service: RecipeAdjustmentServiceDep,
+):
+    return ApiResponse.ok(await service.preview(recipeId, currentUser, request))
 
 
 @router.post(
