@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-import app.common.EntityRegistry  # noqa: F401
+import app.common.EntityRegistry  
 from app.common.config import settings
 from app.common.dependency import DbSession
 from app.common.dto.ApiResponse import ApiResponse
