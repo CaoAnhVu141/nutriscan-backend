@@ -29,6 +29,7 @@ from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
 from app.modules.recipe.service.RuleEngine import RuleEngine, check_ingredient_quantity, normalize_stock_name
 from app.modules.recipe.service.RecipeConsumptionPlanner import plan_recipe_consumption
 from app.modules.recipe.service.RecipeStepGuidance import validated_step_uses
+from app.modules.recipe.service.RecipeImageService import RecipeImageService
 from app.modules.user.entity.User import User
 from app.modules.user.enums.RestrictionType import RestrictionType
 
@@ -219,6 +220,7 @@ class RecipeService:
             userId=userId,
             title=generated.title,
             description=generated.description,
+            imageUrl=None,
             cuisine=generated.cuisine,
             difficulty=generated.difficulty.value,
             servings=generated.servings,
@@ -277,6 +279,12 @@ class RecipeService:
         ]
 
         await self.recipeRepository.saveAll(entities)
+
+        # Ảnh là phần bổ trợ; lỗi tạo ảnh không được làm hỏng việc tạo công thức.
+        imageService = RecipeImageService()
+        for entity in entities:
+            entity.imageUrl = await imageService.generate(entity.title, entity.description)
+        await self.recipeRepository.updateAll(entities)
 
         return list(zip(entities, accepted, nutritions))
 

@@ -42,6 +42,8 @@ class Recipe(Base, TimestampMixin):
 
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    imageUrl: Mapped[str | None] = mapped_column("image_url", Text, nullable=True)
+
     cuisine: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     difficulty: Mapped[str] = mapped_column(

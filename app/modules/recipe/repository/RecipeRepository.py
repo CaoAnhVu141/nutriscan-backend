@@ -51,6 +51,12 @@ class RecipeRepository:
         await self.db.refresh(recipe)
         return recipe
 
+    async def updateAll(self, recipes: list[Recipe]) -> list[Recipe]:
+        await self.db.flush()
+        for recipe in recipes:
+            await self.db.refresh(recipe)
+        return recipes
+
     async def delete(self, recipe: Recipe) -> None:
         await self.db.delete(recipe)
         await self.db.flush()

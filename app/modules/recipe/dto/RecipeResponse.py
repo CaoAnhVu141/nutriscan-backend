@@ -37,6 +37,7 @@ class RecipeResponse(BaseModel):
     userId: int
     title: str
     description: str | None
+    imageUrl: str | None = None
     cuisine: str | None
     difficulty: RecipeDifficulty
     servings: int
