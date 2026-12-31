@@ -4,8 +4,14 @@ from app.common.dto.ApiResponse import ApiResponse
 from app.modules.auth.dependency.CurrentUser import CurrentUser
 from app.modules.mealplan.dto.MealPlanSchemas import MealPlanCreateRequest, MealPlanResponse, MealPlanSlotUpdate
 from app.modules.mealplan.service.MealPlanService import MealPlanServiceDep
+from app.modules.mealplan.dto.PrepPlanSchemas import PrepPlanResponse
+from app.modules.mealplan.service.PrepPlanService import PrepPlanServiceDep
 
 router = APIRouter(prefix="/meal-plans", tags=["Meal Plans"])
+
+@router.post("/{planId}/prep-plan", response_model=ApiResponse[PrepPlanResponse])
+async def createPrepPlan(planId: int, user: CurrentUser, service: PrepPlanServiceDep):
+    return ApiResponse.ok(await service.create(planId, user.id))
 
 
 @router.get("/latest", response_model=ApiResponse[MealPlanResponse | None])
