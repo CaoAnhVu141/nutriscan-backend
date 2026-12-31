@@ -110,7 +110,7 @@ class RecipeService:
             name.strip() for name in request.extraIngredients if name.strip()
         )
 
-        if not availableIngredients:
+        if not availableIngredients and not request.naturalLanguageRequest:
             raise BadRequestError(RecipeError.EMPTY_PANTRY)
 
         profile = user.profile
