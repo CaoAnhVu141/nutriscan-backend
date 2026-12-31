@@ -26,3 +26,4 @@ class RecipeGenerationInput(BaseModel):
 
     servings: int = Field(default=2, ge=1, le=20)
     recipeCount: int = Field(default=3, ge=1, le=5)
+    naturalLanguageRequest: str | None = Field(default=None, max_length=300)

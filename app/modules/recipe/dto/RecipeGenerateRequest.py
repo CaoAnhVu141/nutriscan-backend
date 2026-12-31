@@ -11,3 +11,4 @@ class RecipeGenerateRequest(BaseModel):
 
     # None giữ tương thích với client cũ; [] nghĩa là chưa chọn nguyên liệu.
     selectedIngredientIds: list[int] | None = Field(default=None, max_length=500)
+    naturalLanguageRequest: str | None = Field(default=None, max_length=300)

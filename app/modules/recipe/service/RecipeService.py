@@ -135,6 +135,7 @@ class RecipeService:
             budgetPerMeal=profile.budgetPerMeal if profile else None,
             servings=request.servings,
             recipeCount=request.recipeCount,
+            naturalLanguageRequest=request.naturalLanguageRequest,
         )
 
     @staticmethod
