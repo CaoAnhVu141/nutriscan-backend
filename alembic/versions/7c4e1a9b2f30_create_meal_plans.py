@@ -1,14 +1,14 @@
 """Create persisted meal plans.
 
 Revision ID: 7c4e1a9b2f30
-Revises: 0d9e2b7c4a61
+Revises: c64a9d7e2b10
 """
 
 from alembic import op
 import sqlalchemy as sa
 
 revision = "7c4e1a9b2f30"
-down_revision = "0d9e2b7c4a61"
+down_revision = "c64a9d7e2b10"
 branch_labels = None
 depends_on = None
 
