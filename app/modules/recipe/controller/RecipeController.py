@@ -53,6 +53,15 @@ async def generateRecipes(
         currentRecipe = service.applyAvailability(
             RecipeResponse.model_validate(recipe), result.ingredientAvailability
         )
+        explanationParts = []
+        if result.availableIngredients:
+            explanationParts.append("Có sẵn: " + ", ".join(result.availableIngredients[:8]))
+        if result.expiringIngredientsUsed:
+            explanationParts.append("Nên dùng sớm: " + ", ".join(result.expiringIngredientsUsed[:5]))
+        if result.missingIngredients:
+            explanationParts.append("Còn thiếu: " + ", ".join(result.missingIngredients[:5]))
+        if result.unknownIngredients:
+            explanationParts.append("Chưa rõ lượng: " + ", ".join(result.unknownIngredients[:5]))
         responses.append(
             RecipeSuggestionResponse(
                 recipe=currentRecipe,
@@ -64,6 +73,8 @@ async def generateRecipes(
                 canCook=currentRecipe.canCook,
                 dislikedUsed=result.dislikedUsed,
                 nutritionCoverage=nutrition.coveragePercent,
+                availableIngredients=result.availableIngredients,
+                explanation=" · ".join(explanationParts) or "Được chọn theo nguyên liệu và hồ sơ của bạn.",
             )
         )
     return ApiResponse.ok(responses, RecipeSuccess.RECIPES_GENERATED)
