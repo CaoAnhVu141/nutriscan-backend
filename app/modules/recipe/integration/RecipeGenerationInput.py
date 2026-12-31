@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from app.modules.user.enums.DietStyle import DietStyle
 from app.modules.user.enums.SpiceLevel import SpiceLevel
 from app.modules.recipe.dto.IngredientAvailability import PantryStockItem
+from app.modules.recipe.dto.RecipeFeedback import FeedbackMemory
 
 
 class RecipeGenerationInput(BaseModel):
@@ -17,6 +18,7 @@ class RecipeGenerationInput(BaseModel):
 
     favoriteCuisines: list[str] = Field(default_factory=list)
     pantryStock: list[PantryStockItem] = Field(default_factory=list)
+    feedbackHistory: list[FeedbackMemory] = Field(default_factory=list)
 
     spiceLevel: SpiceLevel | None = None
     dietStyle: DietStyle | None = None

@@ -14,6 +14,7 @@ from app.modules.recipe.dto.IngredientAvailability import IngredientAvailability
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeCook import RecipeCookRequest, RecipeCookPreviewResponse, RecipeCookResponse
 from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
+from app.modules.recipe.dto.RecipeFeedback import FeedbackMemory
 from app.modules.recipe.dto.RecipeResponse import RecipeResponse
 from app.modules.recipe.entity.Recipe import Recipe
 from app.modules.recipe.entity.RecipeIngredient import RecipeIngredient
@@ -78,6 +79,7 @@ class RecipeService:
         self,
         user: User,
         request: RecipeGenerateRequest,
+        feedbackHistory: list[FeedbackMemory] | None = None,
     ) -> RecipeGenerationInput:
 
         allPantryStock = await self.getPantryStock(user.id)
@@ -127,6 +129,7 @@ class RecipeService:
                 if item.restrictionType == RestrictionType.DISLIKED
             ],
             favoriteCuisines=[item.cuisineName for item in user.favoriteCuisines],
+            feedbackHistory=feedbackHistory or [],
             spiceLevel=profile.spiceLevel if profile else None,
             dietStyle=profile.dietStyle if profile else None,
             budgetPerMeal=profile.budgetPerMeal if profile else None,
@@ -251,9 +254,10 @@ class RecipeService:
         self,
         user: User,
         request: RecipeGenerateRequest,
+        feedbackHistory: list[FeedbackMemory] | None = None,
     ) -> list[tuple[Recipe, RecipeMatchResult, RecipeNutrition]]:
 
-        generationInput = await self.buildGenerationInput(user, request)
+        generationInput = await self.buildGenerationInput(user, request, feedbackHistory)
 
         generated = await self.recipeClient.generateRecipes(generationInput)
 

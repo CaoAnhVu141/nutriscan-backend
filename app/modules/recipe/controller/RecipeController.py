@@ -9,6 +9,7 @@ from app.modules.recipe.dto.RecipeCatalogResponse import RecipeCatalogItem
 from app.modules.recipe.dto.RecipeGenerateRequest import RecipeGenerateRequest
 from app.modules.recipe.dto.RecipeCook import RecipeCookRequest, RecipeCookPreviewResponse, RecipeCookResponse
 from app.modules.recipe.dto.RecipeCookingQuestion import RecipeCookingAnswer, RecipeCookingQuestion
+from app.modules.recipe.dto.RecipeFeedback import RecipeFeedbackRequest, RecipeFeedbackResponse, MyRecipeFeedbackResponse
 from app.modules.recipe.dto.RecipeResponse import (
     RecipeResponse,
     RecipeSuggestionResponse,
@@ -16,6 +17,7 @@ from app.modules.recipe.dto.RecipeResponse import (
 from app.modules.recipe.enums.RecipeSuccess import RecipeSuccess
 from app.modules.recipe.service.RecipeService import RecipeServiceDep
 from app.modules.recipe.service.RecipeCookingAssistant import RecipeCookingAssistantDep
+from app.modules.recipe.service.RecipeFeedbackService import RecipeFeedbackServiceDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -39,8 +41,10 @@ async def generateRecipes(
     request: RecipeGenerateRequest,
     currentUser: CurrentUser,
     service: RecipeServiceDep,
+    feedbackService: RecipeFeedbackServiceDep,
 ):
-    suggestions = await service.generateRecipes(user=currentUser, request=request)
+    memory = await feedbackService.generationMemory(currentUser.id)
+    suggestions = await service.generateRecipes(user=currentUser, request=request, feedbackHistory=memory)
 
     responses = []
     for recipe, result, nutrition in suggestions:
@@ -93,6 +97,33 @@ async def getRecipeById(
 ):
     recipe = await service.getRecipeResponseById(recipeId=recipeId, userId=currentUser.id)
     return ApiResponse.ok(recipe)
+
+
+@router.get(
+    "/{recipeId}/feedback",
+    response_model=ApiResponse[MyRecipeFeedbackResponse],
+    summary="Phản hồi của tôi về công thức",
+)
+async def getRecipeFeedback(recipeId: int, currentUser: CurrentUser, service: RecipeFeedbackServiceDep):
+    feedback = await service.get(recipeId, currentUser.id)
+    return ApiResponse.ok(MyRecipeFeedbackResponse(
+        feedback=RecipeFeedbackResponse.model_validate(feedback) if feedback else None
+    ))
+
+
+@router.put(
+    "/{recipeId}/feedback",
+    response_model=ApiResponse[RecipeFeedbackResponse],
+    summary="Lưu hoặc sửa phản hồi công thức",
+)
+async def saveRecipeFeedback(
+    recipeId: int,
+    request: RecipeFeedbackRequest,
+    currentUser: CurrentUser,
+    service: RecipeFeedbackServiceDep,
+):
+    feedback = await service.upsert(recipeId, currentUser.id, request)
+    return ApiResponse.ok(RecipeFeedbackResponse.model_validate(feedback))
 
 
 @router.get(

@@ -11,6 +11,7 @@ from app.modules.recipe.dto.IngredientAvailability import (
     PantryStockItem,
 )
 from app.modules.recipe.dto.RecipeMatchResult import RecipeMatchResult
+from app.modules.recipe.dto.RecipeFeedback import FeedbackMemory
 from app.modules.recipe.enums.RecipeRejectReason import RecipeRejectReason
 from app.modules.recipe.integration.RecipeGenerationInput import (
     RecipeGenerationInput,
@@ -136,6 +137,39 @@ def check_ingredient_quantity(
 
 
 class RuleEngine:
+
+    @staticmethod
+    def feedbackPreferenceScore(recipe: GeneratedRecipe, history: list[FeedbackMemory]) -> int:
+        """Tín hiệu mềm; không thay thế các luật dị ứng/chế độ ăn."""
+        title = normalize_stock_name(recipe.title)
+        cuisine = normalize_stock_name(recipe.cuisine or "")
+        ingredient_names = {normalize_stock_name(item.name) for item in recipe.ingredients}
+        minutes = (recipe.prepMinutes or 0) + (recipe.cookMinutes or 0)
+        score = 0
+        for item in history:
+            same_title = title == normalize_stock_name(item.title)
+            same_cuisine = bool(cuisine) and cuisine == normalize_stock_name(item.cuisine or "")
+            if item.rating == "good":
+                if same_title:
+                    score += 8
+                elif same_cuisine:
+                    score += 3
+                liked = {normalize_stock_name(name) for name in item.ingredients}
+                if len(ingredient_names & liked) >= 2:
+                    score += 3
+            elif item.rating == "dislike":
+                if same_title:
+                    score -= 35
+                if item.reason == "too_spicy" and any("ớt" in name.split() for name in ingredient_names):
+                    score -= 8
+            elif item.rating == "difficult":
+                if recipe.difficulty == "hard":
+                    score -= 8
+                elif recipe.difficulty == "medium":
+                    score -= 3
+                if item.minutes is not None and minutes > item.minutes:
+                    score -= 4
+        return max(-40, min(12, score))
     """
     Lọc và chấm điểm công thức LLM trả về theo điều kiện thực tế của user.
 
@@ -324,6 +358,7 @@ class RuleEngine:
         score -= len(disliked) * PENALTY_DISLIKED
         if isOverBudget:
             score -= PENALTY_OVER_BUDGET
+        score += min(0, cls.feedbackPreferenceScore(recipe, generationInput.feedbackHistory))
 
         return RecipeMatchResult(
             recipe=recipe,
@@ -362,6 +397,7 @@ class RuleEngine:
             accepted,
             key=lambda result: (
                 result.matchScore,
+                cls.feedbackPreferenceScore(result.recipe, generationInput.feedbackHistory),
                 matches_favorite_cuisine(result.recipe, generationInput.favoriteCuisines),
                 len(result.expiringIngredientsUsed),
             ),
