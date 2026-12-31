@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 
 from app.common.dto.ApiResponse import ApiResponse
 from app.modules.auth.dependency.CurrentUser import CurrentUser
@@ -16,8 +16,14 @@ from app.modules.nutrition.dto.MealLogUpdateRequest import MealLogUpdateRequest
 from app.modules.nutrition.dto.MealNutritionPreview import MealNutritionPreview
 from app.modules.nutrition.enums.NutritionSuccess import NutritionSuccess
 from app.modules.nutrition.service.MealLogService import MealLogServiceDep
+from app.modules.nutrition.service.MealPhotoAnalysisService import MealPhotoAnalysisServiceDep
+from app.modules.nutrition.dto.MealPhotoAnalysis import MealPhotoAnalysisResponse
 
 router = APIRouter(prefix="/nutrition", tags=["Nutrition"])
+
+@router.post("/meal-photo/analyze", response_model=ApiResponse[MealPhotoAnalysisResponse], summary="Ước lượng dinh dưỡng từ ảnh bữa ăn")
+async def analyzeMealPhoto(currentUser: CurrentUser, service: MealPhotoAnalysisServiceDep, image: UploadFile = File(...)):
+    return ApiResponse.ok(await service.analyze(image))
 
 
 @router.get(
