@@ -14,3 +14,4 @@ class RecipeError(MessageCode):
     INVALID_SERVINGS = "Số khẩu phần phải từ 1 đến 20"
     INVALID_COOKING_STEP = "Bước nấu không thuộc công thức này"
     INVALID_COOKING_QUESTION = "Hãy nhập câu hỏi về bước đang nấu"
+    INVALID_COOKING_IMAGE = "Ảnh món đang nấu không hợp lệ"

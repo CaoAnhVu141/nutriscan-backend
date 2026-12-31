@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 
 from app.common.dto.ApiResponse import ApiResponse
 from app.modules.auth.dependency.CurrentUser import CurrentUser
@@ -20,6 +20,8 @@ from app.modules.recipe.service.RecipeService import RecipeServiceDep
 from app.modules.recipe.service.RecipeCookingAssistant import RecipeCookingAssistantDep
 from app.modules.recipe.service.RecipeFeedbackService import RecipeFeedbackServiceDep
 from app.modules.recipe.service.RecipeAdjustmentService import RecipeAdjustmentServiceDep
+from app.modules.recipe.service.RecipeStepPhotoCheckService import RecipeStepPhotoCheckServiceDep
+from app.modules.recipe.dto.RecipeStepPhotoCheck import RecipeStepPhotoCheckResponse
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -166,6 +168,10 @@ async def askCookingAssistant(
     assistant: RecipeCookingAssistantDep,
 ):
     return ApiResponse.ok(await assistant.answer(recipeId, currentUser, request))
+
+@router.post("/{recipeId}/step-photo-check", response_model=ApiResponse[RecipeStepPhotoCheckResponse], summary="Kiểm tra ảnh món ở bước đang nấu")
+async def checkStepPhoto(recipeId: int, stepNumber: int, servings: int, currentUser: CurrentUser, service: RecipeStepPhotoCheckServiceDep, image: UploadFile = File(...)):
+    return ApiResponse.ok(await service.check(recipeId, currentUser, stepNumber, servings, image))
 
 
 @router.post(
