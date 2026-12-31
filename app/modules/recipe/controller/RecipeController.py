@@ -27,8 +27,14 @@ from app.modules.recipe.service.RecipeShoppingListService import RecipeShoppingL
 from app.modules.recipe.dto.RecipeComparison import RecipeComparisonRequest, RecipeComparisonResponse
 from app.modules.recipe.service.RecipeComparisonService import RecipeComparisonServiceDep
 from app.modules.nutrition.service.MealLogService import MealLogServiceDep
+from app.modules.recipe.dto.FoodChat import FoodChatRequest, FoodChatResponse
+from app.modules.recipe.service.FoodChatService import FoodChatServiceDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
+
+@router.post("/food-chat", response_model=ApiResponse[FoodChatResponse])
+async def foodChat(request: FoodChatRequest, currentUser: CurrentUser, service: FoodChatServiceDep):
+    return ApiResponse.ok(await service.answer(request))
 
 @router.post("/compare", response_model=ApiResponse[RecipeComparisonResponse])
 async def compareRecipes(request: RecipeComparisonRequest, currentUser: CurrentUser, service: RecipeComparisonServiceDep):
