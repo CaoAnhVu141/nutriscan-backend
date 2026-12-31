@@ -76,3 +76,4 @@ class RecipeSuggestionResponse(BaseModel):
     nutritionCoverage: int = Field(default=0, ge=0, le=100)
     availableIngredients: list[str] = Field(default_factory=list)
     explanation: str = ""
+    nutritionContext: dict[str, str | int | None] | None = None

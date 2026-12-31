@@ -22,6 +22,7 @@ from app.modules.recipe.service.RecipeFeedbackService import RecipeFeedbackServi
 from app.modules.recipe.service.RecipeAdjustmentService import RecipeAdjustmentServiceDep
 from app.modules.recipe.service.RecipeStepPhotoCheckService import RecipeStepPhotoCheckServiceDep
 from app.modules.recipe.dto.RecipeStepPhotoCheck import RecipeStepPhotoCheckResponse
+from app.modules.nutrition.service.MealLogService import MealLogServiceDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -46,9 +47,20 @@ async def generateRecipes(
     currentUser: CurrentUser,
     service: RecipeServiceDep,
     feedbackService: RecipeFeedbackServiceDep,
+    nutritionService: MealLogServiceDep,
 ):
     memory = await feedbackService.generationMemory(currentUser.id)
-    suggestions = await service.generateRecipes(user=currentUser, request=request, feedbackHistory=memory)
+    daily = await nutritionService.getDailyNutrition(currentUser)
+    targetCalories = daily.goalCalories
+    nutritionContext = {
+        "consumedCalories": str(daily.consumedCalories),
+        "remainingCalories": str(daily.remainingCalories) if daily.remainingCalories is not None else None,
+        "goalCalories": targetCalories,
+        "proteinConsumedG": str(daily.proteinG),
+        "carbsConsumedG": str(daily.carbsG),
+        "fatConsumedG": str(daily.fatG),
+    }
+    suggestions = await service.generateRecipes(user=currentUser, request=request, feedbackHistory=memory, nutritionContext=nutritionContext)
 
     responses = []
     for recipe, result, nutrition in suggestions:
@@ -77,6 +89,7 @@ async def generateRecipes(
                 nutritionCoverage=nutrition.coveragePercent,
                 availableIngredients=result.availableIngredients,
                 explanation=" · ".join(explanationParts) or "Được chọn theo nguyên liệu và hồ sơ của bạn.",
+                nutritionContext=nutritionContext,
             )
         )
     return ApiResponse.ok(responses, RecipeSuccess.RECIPES_GENERATED)

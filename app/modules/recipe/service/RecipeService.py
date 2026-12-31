@@ -80,6 +80,7 @@ class RecipeService:
         user: User,
         request: RecipeGenerateRequest,
         feedbackHistory: list[FeedbackMemory] | None = None,
+        nutritionContext: dict[str, str | int | None] | None = None,
     ) -> RecipeGenerationInput:
 
         allPantryStock = await self.getPantryStock(user.id)
@@ -136,6 +137,7 @@ class RecipeService:
             servings=request.servings,
             recipeCount=request.recipeCount,
             naturalLanguageRequest=request.naturalLanguageRequest,
+            nutritionContext=nutritionContext,
         )
 
     @staticmethod
@@ -256,9 +258,10 @@ class RecipeService:
         user: User,
         request: RecipeGenerateRequest,
         feedbackHistory: list[FeedbackMemory] | None = None,
+        nutritionContext: dict[str, str | int | None] | None = None,
     ) -> list[tuple[Recipe, RecipeMatchResult, RecipeNutrition]]:
 
-        generationInput = await self.buildGenerationInput(user, request, feedbackHistory)
+        generationInput = await self.buildGenerationInput(user, request, feedbackHistory, nutritionContext)
 
         generated = await self.recipeClient.generateRecipes(generationInput)
 
