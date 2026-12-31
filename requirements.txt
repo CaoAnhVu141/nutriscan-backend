@@ -18,6 +18,7 @@ httpx
 
 # --- AI / external APIs ---
 openai==1.109.1
+cloudinary>=1.44,<2
 
 # --- Test ---
 pytest

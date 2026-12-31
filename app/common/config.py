@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o"
     OPENAI_IMAGE_MODEL: str = "gpt-image-1"
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
     OPENAI_TIMEOUT_SECONDS: int = 60
     USDA_API_KEY: str = ""
 
