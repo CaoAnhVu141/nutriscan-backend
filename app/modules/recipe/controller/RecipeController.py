@@ -22,9 +22,15 @@ from app.modules.recipe.service.RecipeFeedbackService import RecipeFeedbackServi
 from app.modules.recipe.service.RecipeAdjustmentService import RecipeAdjustmentServiceDep
 from app.modules.recipe.service.RecipeStepPhotoCheckService import RecipeStepPhotoCheckServiceDep
 from app.modules.recipe.dto.RecipeStepPhotoCheck import RecipeStepPhotoCheckResponse
+from app.modules.recipe.dto.RecipeShoppingList import RecipeShoppingListRequest, RecipeShoppingListResponse
+from app.modules.recipe.service.RecipeShoppingListService import RecipeShoppingListServiceDep
 from app.modules.nutrition.service.MealLogService import MealLogServiceDep
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
+
+@router.post("/shopping-list", response_model=ApiResponse[RecipeShoppingListResponse])
+async def buildRecipeShoppingList(request: RecipeShoppingListRequest, currentUser: CurrentUser, service: RecipeShoppingListServiceDep):
+    return ApiResponse.ok(await service.build(currentUser.id, request))
 
 
 @router.get(
