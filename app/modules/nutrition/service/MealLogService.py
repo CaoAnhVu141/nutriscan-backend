@@ -14,10 +14,12 @@ from app.modules.nutrition.dto.DailyNutritionResponse import (
 from app.modules.nutrition.dto.MealLogCreateRequest import MealLogCreateRequest
 from app.modules.nutrition.dto.MealLogResponse import MealLogResponse
 from app.modules.nutrition.dto.MealLogUpdateRequest import MealLogUpdateRequest
+from app.modules.nutrition.dto.MealNutritionPreview import MealNutritionPreview
 from app.modules.nutrition.entity.MealLog import MealLog
 from app.modules.nutrition.enums.MealType import MealType
 from app.modules.nutrition.enums.NutritionError import NutritionError
 from app.modules.nutrition.repository.MealLogRepository import MealLogRepositoryDep
+from app.modules.nutrition.service.NutritionService import NutritionServiceDep
 from app.modules.recipe.repository.RecipeRepository import RecipeRepositoryDep
 from app.modules.recipe.enums.RecipeError import RecipeError
 from app.modules.user.entity.User import User
@@ -34,13 +36,35 @@ class MealLogService:
         self,
         mealLogRepository: MealLogRepositoryDep,
         recipeRepository: RecipeRepositoryDep,
+        nutritionService: NutritionServiceDep,
     ) -> None:
         self.mealLogRepository = mealLogRepository
         self.recipeRepository = recipeRepository
+        self.nutritionService = nutritionService
 
     @staticmethod
     def multiply(value: Decimal | None, servings: Decimal) -> Decimal | None:
         return None if value is None else value * servings
+
+    def nutritionPreviewForRecipe(self, recipe, servings: Decimal) -> MealNutritionPreview:
+        nutrition = self.nutritionService.calculateForRecipe(recipe)
+        has_estimate = nutrition.coveragePercent > 0
+        return MealNutritionPreview(
+            recipeId=recipe.id,
+            servings=servings,
+            caloriesKcal=self.multiply(nutrition.caloriesPerServing, servings) if has_estimate else None,
+            proteinG=self.multiply(nutrition.proteinG, servings) if has_estimate else None,
+            carbsG=self.multiply(nutrition.carbsG, servings) if has_estimate else None,
+            fatG=self.multiply(nutrition.fatG, servings) if has_estimate else None,
+            coveragePercent=nutrition.coveragePercent,
+            skippedIngredients=nutrition.skippedIngredients,
+        )
+
+    async def previewRecipeNutrition(self, recipeId: int, userId: int, servings: Decimal) -> MealNutritionPreview:
+        recipe = await self.recipeRepository.findByIdAndUserId(recipeId=recipeId, userId=userId)
+        if recipe is None:
+            raise NotFoundError(RecipeError.RECIPE_NOT_FOUND)
+        return self.nutritionPreviewForRecipe(recipe, servings)
 
     @staticmethod
     def resolveGoalCalories(user: User) -> int | None:
@@ -76,7 +100,11 @@ class MealLogService:
             if recipe is None:
                 raise NotFoundError(RecipeError.RECIPE_NOT_FOUND)
 
-            # Công thức lưu dinh dưỡng cho 1 khẩu phần, nhân lên theo lượng đã ăn
+            # Tính lại từ định lượng công thức để cả món cũ cũng có ước tính mới.
+            preview = self.nutritionPreviewForRecipe(recipe, servings)
+            def nutrition_value(field: str) -> Decimal | None:
+                return getattr(request, field) if field in request.model_fields_set else getattr(preview, field)
+
             mealLog = MealLog(
                 userId=user.id,
                 logDate=logDate,
@@ -84,10 +112,10 @@ class MealLogService:
                 recipeId=recipe.id,
                 displayName=request.displayName or recipe.title,
                 servings=servings,
-                caloriesKcal=self.multiply(recipe.caloriesPerServing, servings),
-                proteinG=self.multiply(recipe.proteinG, servings),
-                carbsG=self.multiply(recipe.carbsG, servings),
-                fatG=self.multiply(recipe.fatG, servings),
+                caloriesKcal=nutrition_value("caloriesKcal"),
+                proteinG=nutrition_value("proteinG"),
+                carbsG=nutrition_value("carbsG"),
+                fatG=nutrition_value("fatG"),
                 note=request.note,
             )
             return await self.mealLogRepository.save(mealLog)

@@ -57,11 +57,6 @@ PIECE_GRAM_OVERRIDE: dict[tuple[str, str], Decimal] = {
     ("nuoc mam", "muong"): Decimal("18"),
 }
 
-# Nguyên liệu không ghi số lượng (LLM hay để trống) thì đoán một lượng
-# vừa phải, còn hơn bỏ qua hoàn toàn làm calo tụt vô lý.
-FALLBACK_GRAM = Decimal("50")
-
-
 class UnitConverter:
     """Quy đổi 'số lượng + đơn vị' của người Việt về gram."""
 
@@ -75,11 +70,10 @@ class UnitConverter:
         Trả về khối lượng gram, hoặc None nếu không đoán nổi.
         None nghĩa là nguyên liệu bị bỏ qua khi tính dinh dưỡng.
         """
-        if quantity is None or quantity <= 0:
-            return FALLBACK_GRAM if unit is None else None
-
-        if unit is None:
-            return FALLBACK_GRAM
+        # Không tự giả định 50g khi công thức thiếu lượng/đơn vị.
+        # Món này sẽ được đánh dấu ước tính chưa đầy đủ để người dùng bổ sung.
+        if quantity is None or quantity <= 0 or unit is None:
+            return None
 
         unitKey = RuleEngine.normalizeName(unit)
         nameKey = RuleEngine.normalizeName(ingredientName)

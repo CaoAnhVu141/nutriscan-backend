@@ -11,8 +11,8 @@ class MealLogUpdateRequest(BaseModel):
     mealType: MealType | None = None
     displayName: str | None = Field(default=None, max_length=255)
     servings: Decimal | None = Field(default=None, gt=0, le=20)
-    caloriesKcal: Decimal | None = Field(default=None, ge=0)
-    proteinG: Decimal | None = Field(default=None, ge=0)
-    carbsG: Decimal | None = Field(default=None, ge=0)
-    fatG: Decimal | None = Field(default=None, ge=0)
+    caloriesKcal: Decimal | None = Field(default=None, ge=0, le=Decimal("99999999.99"))
+    proteinG: Decimal | None = Field(default=None, ge=0, le=Decimal("99999999.99"))
+    carbsG: Decimal | None = Field(default=None, ge=0, le=Decimal("99999999.99"))
+    fatG: Decimal | None = Field(default=None, ge=0, le=Decimal("99999999.99"))
     note: str | None = Field(default=None, max_length=255)

@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -12,10 +13,25 @@ from app.modules.nutrition.dto.DailyNutritionResponse import (
 from app.modules.nutrition.dto.MealLogCreateRequest import MealLogCreateRequest
 from app.modules.nutrition.dto.MealLogResponse import MealLogResponse
 from app.modules.nutrition.dto.MealLogUpdateRequest import MealLogUpdateRequest
+from app.modules.nutrition.dto.MealNutritionPreview import MealNutritionPreview
 from app.modules.nutrition.enums.NutritionSuccess import NutritionSuccess
 from app.modules.nutrition.service.MealLogService import MealLogServiceDep
 
 router = APIRouter(prefix="/nutrition", tags=["Nutrition"])
+
+
+@router.get(
+    "/recipes/{recipeId}/preview",
+    response_model=ApiResponse[MealNutritionPreview],
+    summary="Xem ước tính dinh dưỡng của công thức theo khẩu phần đã ăn",
+)
+async def previewRecipeNutrition(
+    recipeId: int,
+    currentUser: CurrentUser,
+    service: MealLogServiceDep,
+    servings: Annotated[Decimal, Query(gt=0, le=20)] = Decimal("1"),
+):
+    return ApiResponse.ok(await service.previewRecipeNutrition(recipeId, currentUser.id, servings))
 
 
 @router.get(

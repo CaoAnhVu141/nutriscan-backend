@@ -84,13 +84,21 @@ class LocalNutritionTable:
         if not key:
             return None
 
+        # Bỏ dấu làm "bò" và "bơ" đều thành "bo"; tên ngắn này không đủ
+        # để quyết định dùng số liệu của bơ. Yêu cầu tên rõ ràng hơn.
+        if key == "bo":
+            return None
+
         # Khớp chính xác trước
         row = NUTRITION_TABLE.get(key)
 
-        # Chưa thấy thì khớp chứa nhau: "thịt bò thăn" -> "thit bo"
+        # Chỉ chấp nhận tên bảng là một cụm từ hoàn chỉnh trong tên nguyên liệu.
+        # Không khớp ngược "cá" vào "cá hồi" hoặc khớp giữa các từ.
         if row is None:
             for tableKey, tableRow in NUTRITION_TABLE.items():
-                if tableKey in key or key in tableKey:
+                if tableKey == "bo" and not ingredientName.strip().casefold().startswith(("bơ lạt", "bơ thực vật", "bơ động vật")):
+                    continue
+                if f" {tableKey} " in f" {key} ":
                     row = tableRow
                     break
 

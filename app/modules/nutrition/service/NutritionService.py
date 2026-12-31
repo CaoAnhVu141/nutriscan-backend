@@ -72,10 +72,12 @@ class NutritionService:
     def applyToRecipe(self, recipe: Recipe) -> RecipeNutrition:
         nutrition = self.calculateForRecipe(recipe)
 
-        recipe.caloriesPerServing = nutrition.caloriesPerServing
-        recipe.proteinG = nutrition.proteinG
-        recipe.carbsG = nutrition.carbsG
-        recipe.fatG = nutrition.fatG
+        # Không lưu 0 như một kết quả dinh dưỡng khi chưa tra được nguyên liệu nào.
+        has_estimate = nutrition.coveragePercent > 0
+        recipe.caloriesPerServing = nutrition.caloriesPerServing if has_estimate else None
+        recipe.proteinG = nutrition.proteinG if has_estimate else None
+        recipe.carbsG = nutrition.carbsG if has_estimate else None
+        recipe.fatG = nutrition.fatG if has_estimate else None
 
         return nutrition
 
