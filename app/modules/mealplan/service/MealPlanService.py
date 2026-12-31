@@ -115,7 +115,7 @@ def meal_score(recipe: Recipe, slot: dict, request: MealPlanCreateRequest, user:
     goal = user.profile.dailyCalorieGoal if user.profile else None
     if goal and recipe.caloriesPerServing is not None:
         target = goal / len(request.mealTypes)
-        calories = float(recipe.caloriesPerServing) * request.servings
+        calories = float(recipe.caloriesPerServing)
         score -= min(12, abs(calories - target) / max(target, 1) * 8)
     return score
 
@@ -160,7 +160,7 @@ class MealPlanService:
         return await self.render(plan, user, candidates=candidates)
 
     @staticmethod
-    def fill(slots: list[dict], request: MealPlanCreateRequest, user: User, candidates: list[Recipe], stock: list) -> None:
+    def fill(slots: list[dict], request: MealPlanCreateRequest, user: User, candidates: list[Recipe], stock: list, *, avoidCurrent: bool = False) -> None:
         remaining = {item.id: item.quantity for item in stock}
         usage: Counter = Counter()
         byId = {recipe.id: recipe for recipe in candidates}
@@ -169,7 +169,8 @@ class MealPlanService:
             if slot["locked"] and slot["recipeId"] in byId:
                 recipe = byId[slot["recipeId"]]
             else:
-                recipe = max(candidates, key=lambda item: meal_score(item, slot, request, user, stock, remaining, usage, dayIds))
+                choices = [item for item in candidates if item.id != slot["recipeId"]] if avoidCurrent else candidates
+                recipe = max(choices or candidates, key=lambda item: meal_score(item, slot, request, user, stock, remaining, usage, dayIds))
                 slot["recipeId"] = recipe.id
             allocate_recipe(recipe, date.fromisoformat(slot["date"]), request.servings, stock, remaining)
             usage[recipe.id] += 1
@@ -258,7 +259,7 @@ class MealPlanService:
         if not candidates:
             raise BadRequestError("Không còn công thức phù hợp để tạo lại thực đơn")
         slots = [dict(slot) for slot in plan.slots]
-        self.fill(slots, request, user, candidates, await self.recipeService.getPantryStock(user.id))
+        self.fill(slots, request, user, candidates, await self.recipeService.getPantryStock(user.id), avoidCurrent=True)
         plan.slots = slots
         await self.repository.update(plan)
         return await self.render(plan, user, candidates=candidates)
