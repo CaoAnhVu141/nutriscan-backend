@@ -83,7 +83,7 @@ class AuthService:
 
         if user is None:
             if await self.userRepository.existsByEmail(email):
-                raise ConflictError(AuthError.EMAIL_ALREADY_EXISTS)
+                raise ConflictError(AuthError.GOOGLE_EMAIL_ALREADY_EXISTS)
 
             user = User(
                 email=email,
