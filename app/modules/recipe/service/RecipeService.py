@@ -283,7 +283,11 @@ class RecipeService:
         # Ảnh là phần bổ trợ; lỗi tạo ảnh không được làm hỏng việc tạo công thức.
         imageService = RecipeImageService()
         for entity in entities:
-            entity.imageUrl = await imageService.generate(entity.title, entity.description)
+            entity.imageUrl = await imageService.generate(
+                entity.title,
+                entity.description,
+                [ingredient.name for ingredient in entity.ingredients],
+            )
         await self.recipeRepository.updateAll(entities)
 
         return list(zip(entities, accepted, nutritions))
