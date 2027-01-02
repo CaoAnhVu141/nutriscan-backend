@@ -29,6 +29,10 @@ from app.modules.recipe.service.RecipeComparisonService import RecipeComparisonS
 from app.modules.nutrition.service.MealLogService import MealLogServiceDep
 from app.modules.recipe.dto.FoodChat import FoodChatRequest, FoodChatResponse
 from app.modules.recipe.service.FoodChatService import FoodChatServiceDep
+from app.modules.recipe.service.CatalogImageService import (
+    applyCatalogImages,
+    ensureCatalogImagesWarmup,
+)
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -51,7 +55,8 @@ async def buildRecipeShoppingList(request: RecipeShoppingListRequest, currentUse
     summary="Danh mục món tham khảo",
 )
 async def getRecipeCatalog():
-    return ApiResponse.ok(list(RECIPE_CATALOG))
+    ensureCatalogImagesWarmup(RECIPE_CATALOG)
+    return ApiResponse.ok(applyCatalogImages(RECIPE_CATALOG))
 
 
 @router.post(

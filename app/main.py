@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -17,7 +19,17 @@ from app.modules.recipe.controller.RecipeController import router as recipeRoute
 from app.modules.nutrition.controller.NutritionController import router as nutritionRouter
 from app.modules.pantry.controller.ScanController import router as scanRouter
 from app.modules.mealplan.controller.MealPlanController import router as mealPlanRouter
-app = FastAPI(title=settings.APP_NAME, version="0.1.0")
+from app.modules.recipe.dto.RecipeCatalog import RECIPE_CATALOG
+from app.modules.recipe.service.CatalogImageService import ensureCatalogImagesWarmup
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    ensureCatalogImagesWarmup(RECIPE_CATALOG)
+    yield
+
+
+app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

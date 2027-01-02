@@ -7,6 +7,7 @@ class RecipeCatalogItem(BaseModel):
     id: str
     name: str
     description: str
+    imageUrl: str | None = None
     minutes: int = Field(ge=1)
     servings: int = Field(ge=1)
     category: list[Literal["quick", "vegetarian", "protein"]]
