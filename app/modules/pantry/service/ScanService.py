@@ -73,13 +73,14 @@ class ScanService:
                 if (
                     normalizeBatchText(existing.name) != normalizeBatchText(item.name)
                     or normalizeBatchText(existing.unit) != normalizeBatchText(item.unit)
-                    or existing.expiryDate != item.expiryDate
                 ):
                     raise BadRequestError(PantryError.INGREDIENT_BATCH_MISMATCH)
                 newQuantity = existing.quantity + item.quantity
                 if newQuantity > MAX_QUANTITY:
                     raise BadRequestError(PantryError.INGREDIENT_QUANTITY_OVERFLOW)
                 existing.quantity = newQuantity
+                # Khi gộp cùng nguyên liệu, giữ hạn gần nhất để cảnh báo không bị trễ.
+                existing.expiryDate = min(existing.expiryDate, item.expiryDate)
                 results.append(await self.ingredientRepository.update(existing))
                 continue
 
